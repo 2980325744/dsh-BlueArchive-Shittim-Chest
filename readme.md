@@ -35,8 +35,14 @@ Blue Archive · Shittim Chest 为 DeepSeek Harness（DSH）带来随昼夜变化
 GitHub 安装会自动构建插件。先确认 Shittim Logon 素材位于默认的 `D:\AnimeLogon\Library\wallpapers\babef41b6293319d`，然后在 PowerShell 中运行：
 
 ```powershell
+$workspace = Join-Path $HOME '.dsh\profiles\desktop\pnpm-workspace.yaml'
+if (-not (Select-String -LiteralPath $workspace -Pattern 'dsh-shittim-local@git\+https://github.com/2980325744/dsh-BlueArchive-Shittim-Chest.git' -Quiet)) {
+    Add-Content -LiteralPath $workspace "`nallowBuilds:`n  dsh-shittim-local@git+https://github.com/2980325744/dsh-BlueArchive-Shittim-Chest.git: true"
+}
 & 'D:\deepseek\resources\runtime\cli\bin\dsh.cmd' plugin --profile desktop add "github:2980325744/dsh-BlueArchive-Shittim-Chest"
 ```
+
+`allowBuilds` 只需在首次从 GitHub 安装时添加一次。文件中已有这个区块时，不要重复添加。
 
 如果素材在其他目录，先设置包含 `assets` 文件夹的壁纸目录，再执行安装命令：
 
