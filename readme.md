@@ -29,8 +29,20 @@ Blue Archive · Shittim Chest 为 DeepSeek Harness（DSH）带来随昼夜变化
 
 适用于 Windows 版 DSH `0.4.0-rc.1`。
 
+### 从「发现」安装和更新
+
+1. 在 **插件** 中启用 **自定义插件索引**，进入 **发现**，添加以下索引地址。
+
+   ```text
+   https://raw.githubusercontent.com/2980325744/dsh-BlueArchive-Shittim-Chest/main/index.json
+   ```
+
+2. 搜索「什亭之匣」并安装。以后有新版本时，在 **发现** 中点击 **更新**。
+
+已用下面的 GitHub 简写地址安装的用户，首次改用索引时需要先卸载旧版。
+
 <details>
-<summary>从 GitHub 安装</summary>
+<summary>直接从 GitHub 安装</summary>
 
 在 DSH 的 **插件 → 添加插件** 中输入 `github:2980325744/dsh-BlueArchive-Shittim-Chest`，点击安装即可。仓库已包含可直接加载的插件文件，安装时不需要 Node.js、壁纸路径或额外的构建权限。安装完成后重启 DSH，让新 bundle 生效。
 
@@ -44,10 +56,14 @@ Blue Archive · Shittim Chest 为 DeepSeek Harness（DSH）带来随昼夜变化
 
 </details>
 
-1. 从系统托盘完全退出 DSH，双击 `安装.cmd`，再打开 DSH。
-2. 进入 **插件 → 我的 → 已安装 → 碧蓝档案·什亭之匣 → 设置**。更改会自动保存。
+通过 DSH 安装后，可在 **插件 → 我的 → 已安装 → 碧蓝档案·什亭之匣** 中打开设置，或点击 **… → 卸载**。
 
-卸载时退出 DSH，双击 `卸载.cmd`，再打开 DSH。
+<details>
+<summary>使用本地安装脚本</summary>
+
+本地构建后，从系统托盘完全退出 DSH，双击 `安装.cmd`，再打开 DSH。卸载时同样先退出 DSH，双击 `卸载.cmd`，再打开 DSH。
+
+</details>
 
 ## 使用
 

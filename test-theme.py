@@ -31,6 +31,19 @@ def check_discovery_metadata():
     readme=(base/'readme.md').read_text(encoding='utf8')
     assert readme.splitlines()[0]==f"# 碧蓝档案·什亭之匣 {manifest['version']}"
     assert all(word in readme for word in ('Blue Archive','Shittim Chest','Arona','Plana'))
+    index=json.loads((base/'index.json').read_text(encoding='utf8'))
+    assert index['format']==1
+    entry,=index['plugins']
+    assert entry['name']==manifest['name']
+    repo=manifest['repository']['url'].removesuffix('.git')
+    assert entry['repository']['url']==repo
+    assert repo.replace('github.com','raw.githubusercontent.com')+'/main/index.json' in readme
+    versions=entry['versions']
+    assert len({v['version'] for v in versions})==len(versions)>0
+    for version in versions:
+        source=version['source']
+        assert source['type']=='git' and source['url']==repo
+        assert re.fullmatch(r'[0-9a-f]{40}',source['commit'])
 
 
 def check_overviews():

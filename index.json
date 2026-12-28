@@ -1,0 +1,48 @@
+{
+ "format": 1,
+ "title": {
+  "zh": "碧蓝档案·什亭之匣",
+  "en": "Blue Archive · Shittim Chest"
+ },
+ "plugins": [
+  {
+   "name": "dsh-shittim-local",
+   "title": {
+    "zh": "碧蓝档案·什亭之匣",
+    "en": "Blue Archive · Shittim Chest"
+   },
+   "description": {
+    "zh": "教室随昼夜变化，点击阿罗娜或普拉纳可触发角色动作和日语语音。",
+    "en": "A classroom theme with day and night scenes. Click Arona or Plana to see a reaction and hear a Japanese voice line."
+   },
+   "icon": "https://raw.githubusercontent.com/2980325744/dsh-BlueArchive-Shittim-Chest/main/icon.svg",
+   "author": "2980325744",
+   "repository": { "url": "https://github.com/2980325744/dsh-BlueArchive-Shittim-Chest" },
+   "metadata": {
+    "keywords": ["碧蓝档案", "蔚蓝档案", "什亭之匣", "阿罗娜", "普拉纳", "主题", "动态壁纸", "BlueArchive", "Arona", "Plana", "theme", "wallpaper"]
+   },
+   "versions": [
+    {
+     "version": "0.5.1",
+     "publishTimestamp": 1798485005,
+     "engines": { "dsh": "0.4.0-rc.1" },
+     "source": {
+      "type": "git",
+      "url": "https://github.com/2980325744/dsh-BlueArchive-Shittim-Chest",
+      "commit": "218f91dbc1a0668768dc0c17c44eb46b36ee91d2"
+     }
+    },
+    {
+     "version": "0.5.0",
+     "publishTimestamp": 1798481523,
+     "engines": { "dsh": "0.4.0-rc.1" },
+     "source": {
+      "type": "git",
+      "url": "https://github.com/2980325744/dsh-BlueArchive-Shittim-Chest",
+      "commit": "68aba981b36a87c11215b572682a368a34d76cfb"
+     }
+    }
+   ]
+  }
+ ]
+}
