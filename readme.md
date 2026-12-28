@@ -30,9 +30,25 @@ Blue Archive · Shittim Chest 为 DeepSeek Harness（DSH）带来随昼夜变化
 适用于 Windows 版 DSH `0.4.0-rc.1`。
 
 <details>
-<summary>从 GitHub 下载的是源码？先完成这一步</summary>
+<summary>从 GitHub 安装</summary>
 
-准备好 Node.js 和 Shittim Logon 壁纸素材，在项目目录打开 PowerShell，依次运行 `npm ci` 和 `node build.mjs`。如果使用自定义壁纸目录，请先将 `SHITTIM_WALLPAPER` 设为包含 `assets` 文件夹的壁纸目录。
+GitHub 安装会自动构建插件。先确认 Shittim Logon 素材位于默认的 `D:\AnimeLogon\Library\wallpapers\babef41b6293319d`，然后在 PowerShell 中运行：
+
+```powershell
+& 'D:\deepseek\resources\runtime\cli\bin\dsh.cmd' plugin --profile desktop add "github:2980325744/dsh-BlueArchive-Shittim-Chest"
+```
+
+如果素材在其他目录，先设置包含 `assets` 文件夹的壁纸目录，再执行安装命令：
+
+```powershell
+$env:SHITTIM_WALLPAPER = 'D:\你的壁纸目录'
+```
+
+已经通过 `安装.cmd` 安装过本地版本时，先退出 DSH 并移除旧版本：
+
+```powershell
+& 'D:\deepseek\resources\runtime\cli\bin\dsh.cmd' plugin --profile desktop remove dsh-shittim-local
+```
 
 </details>
 
