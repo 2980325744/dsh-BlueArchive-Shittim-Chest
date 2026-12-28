@@ -1,6 +1,7 @@
 import base64
 import json
 import os
+import re
 from pathlib import Path
 from subprocess import check_output
 from tempfile import gettempdir
@@ -31,6 +32,14 @@ def check_discovery_metadata():
 
 def check_overviews():
     package=base/'dist'
+    previews=json.loads((base/'screenshots.json').read_text(encoding='utf8'))
+    image_pattern=r'!\[[^\]]+\]\(([^)]+)\)'
+    assert previews==re.findall(image_pattern,(base/'readme.md').read_text(encoding='utf8'))
+    assert len(previews)==len(set(previews))==8
+    for path in previews:
+        assert re.fullmatch(r'src/preview/[a-z-]+\.png',path)
+        image=(package/path).read_bytes()
+        assert image==(base/path).read_bytes() and 0<len(image)<=5*1024*1024
     cursor_license=(package/'CURSORS-LICENSE.txt').read_text(encoding='utf8')
     assert 'Copyright (c) 2023 Maki' in cursor_license
     assert 'https://github.com/makipom/BlueArchive-Cursors/tree/b6ec4a1' in (base/'readme.md').read_text(encoding='utf8')
@@ -52,7 +61,13 @@ def check_overviews():
         assert f']({repo}/blob/main/LICENSE)' in markdown and manifest['license'] in markdown
         assert ('版权归 NEXON 及相关权利人所有' if lang=='zh' else 'Copyright belongs to NEXON and the relevant rights holders') in markdown
         assert ('联系删除' if lang=='zh' else 'Request removal') in markdown
-        assert all(term not in markdown for term in ('src/', 'webserver/index-inject', 'meta.detail'))
+        assert ('## 界面预览' if lang=='zh' else '## Interface preview') in markdown
+        assert sorted(re.findall(image_pattern,markdown))==sorted(previews)
+        assert markdown==(base/meta['detail']).read_text(encoding='utf8')
+        for path in previews:
+            assert f']({path})]({repo}/blob/main/{path})' in markdown
+        prose=re.sub(r'\[!\[[^\]]+\]\([^)]+\)\]\([^)]+\)','',markdown)
+        assert all(term not in prose for term in ('src/', 'webserver/index-inject', 'meta.detail'))
 
 def check_boot(page):
     rows=json.loads(check_output(['node','--input-type=module','-e',"""

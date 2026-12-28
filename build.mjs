@@ -76,13 +76,21 @@ write(join(out,'package.json'),JSON.stringify({
  dsh:{manifestVersion:1,bundle:{patch:'./cordis.patch.yml'},client:{platform:'web',inject:['@deepseek-ai/dsh-client-ui-slots']}}
 },null,2))
 mkdirSync(join(out,'locale'),{recursive:true})
+const previews=JSON.parse(read(join(root,'screenshots.json'),'utf8'))
+mkdirSync(join(out,'src','preview'),{recursive:true})
+for(const file of previews){
+ if(!/^src\/preview\/[a-z-]+\.png$/.test(file))throw new Error('Invalid preview path: '+file)
+ write(join(out,file),read(join(root,file)))
+}
 for(const [lang,title,summary] of [
  ['zh','碧蓝档案·什亭之匣',description],
  ['en','Blue Archive - Shittim Chest','A Blue Archive theme for DeepSeek Harness (DSH) with interactive Arona and Plana characters, day and night classroom wallpapers, and a Shittim Chest launch screen. Choose separate backgrounds for new sessions and the workspace.']
 ]){
  const detail='overview.'+lang+'.md'
  write(join(out,'locale',lang+'.json'),JSON.stringify({meta:{title,description:summary,detail}}))
- write(join(out,detail),read(join(source,detail)))
+ const overview=read(join(source,detail),'utf8').replace(/!\[([^\]]+)\]\((preview\/[a-z-]+\.png)\)/g,
+  (_,alt,path)=>`[![${alt}](src/${path})](${repository}/blob/main/src/${path})`)
+ write(join(out,detail),overview)
 }
 write(join(out,'icon.svg'),read(join(source,'icon.svg')))
 write(join(out,'cordis.patch.yml'),'- insert:\n    - id: shittim-local\n      name: dsh-shittim-local\n')

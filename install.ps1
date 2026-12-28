@@ -19,6 +19,19 @@ if($Remove){
             }
             if(!(Get-ChildItem -LiteralPath $locale -Force)){Remove-Item -LiteralPath $locale}
         }
+        $src=Join-Path $dest 'src'
+        $preview=Join-Path $src 'preview'
+        if((Test-Path -LiteralPath $src -PathType Container) -and !(Get-Item -LiteralPath $src).LinkType){
+            if((Test-Path -LiteralPath $preview -PathType Container) -and !(Get-Item -LiteralPath $preview).LinkType){
+                foreach($name in (Get-Content -LiteralPath "$PSScriptRoot\screenshots.json" -Raw -Encoding UTF8 | ConvertFrom-Json)){
+                    if($name -cnotmatch '^src/preview/[a-z-]+\.png$'){continue}
+                    $path=Join-Path $dest $name
+                    if(Test-Path -LiteralPath $path -PathType Leaf){Remove-Item -LiteralPath $path -Force}
+                }
+                if(!(Get-ChildItem -LiteralPath $preview -Force)){Remove-Item -LiteralPath $preview}
+            }
+            if(!(Get-ChildItem -LiteralPath $src -Force)){Remove-Item -LiteralPath $src}
+        }
         if(!(Get-ChildItem -LiteralPath $dest -Force)){Remove-Item -LiteralPath $dest}
     }
     Write-Output 'Shittim removed. Restart DeepSeek Harness.'

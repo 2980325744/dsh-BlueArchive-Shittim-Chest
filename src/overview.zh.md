@@ -10,6 +10,26 @@
 - `Alt + Shift + B` 显示或隐藏侧栏
 - `Alt + Shift + S` 重播开场动画，按 `Esc` 跳过
 
+## 界面预览
+
+点击图片可在 GitHub 查看原图。
+
+| 白天 | 夜晚 |
+| --- | --- |
+| ![白天的教室](preview/day.png) | ![夜晚的教室](preview/night.png) |
+
+| 点击前 | 点击后 |
+| --- | --- |
+| ![教室里的角色](preview/interaction-foreground.png) | ![来到输入框旁的角色](preview/interaction-side.png) |
+
+| 薄荷配色 | 启动画面 |
+| --- | --- |
+| ![薄荷配色的教室](preview/mint.png) | ![什亭之匣启动画面](preview/loading.png) |
+
+| 浅色设置 | 深色设置 |
+| --- | --- |
+| ![浅色主题设置面板](preview/settings-day.png) | ![深色主题设置面板](preview/settings.png) |
+
 [项目主页](https://github.com/2980325744/dsh-BlueArchive-Shittim-Chest) · 光标由 Maki 创作，来源为 [BlueArchive-Cursors b6ec4a1](https://github.com/makipom/BlueArchive-Cursors/tree/b6ec4a1)，遵循 [MIT 许可](CURSORS-LICENSE.txt) · [代码与文档许可 MITNC-1.0](https://github.com/2980325744/dsh-BlueArchive-Shittim-Chest/blob/main/LICENSE)
 
 素材来源于韩国 NEXON 旗下游戏《碧蓝档案》（Blue Archive），版权归 NEXON 及相关权利人所有，如有侵权请[联系删除](https://github.com/2980325744/dsh-BlueArchive-Shittim-Chest/issues)。
