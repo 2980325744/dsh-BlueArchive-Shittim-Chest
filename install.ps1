@@ -1,0 +1,48 @@
+param([switch]$Remove)
+$ErrorActionPreference='Stop'
+$dsh='D:\deepseek\resources\runtime\cli\bin\dsh.cmd'
+$base=if($env:DSH_HOME){$env:DSH_HOME}else{Join-Path $HOME '.dsh'}
+$dest=Join-Path $base 'local-plugins\dsh-shittim-local'
+if($Remove){
+    & $dsh plugin --profile desktop remove dsh-shittim-local
+    if($LASTEXITCODE){throw 'DSH remove failed'}
+    if((Test-Path -LiteralPath "$dest\package.json") -and !(Get-Item -LiteralPath $dest).LinkType -and (Get-Content -LiteralPath "$dest\package.json" -Raw | ConvertFrom-Json).name -eq 'dsh-shittim-local'){
+        foreach($file in 'client.js','index.js','cordis.patch.yml','icon.svg','SPINE-LICENSE.txt','CURSORS-LICENSE.txt','package.json'){
+            $path=Join-Path $dest $file
+            if(Test-Path -LiteralPath $path -PathType Leaf){Remove-Item -LiteralPath $path -Force}
+        }
+        $locale=Join-Path $dest 'locale'
+        if((Test-Path -LiteralPath $locale -PathType Container) -and !(Get-Item -LiteralPath $locale).LinkType){
+            foreach($name in 'zh.json','en.json'){
+                $path=Join-Path $locale $name
+                if(Test-Path -LiteralPath $path -PathType Leaf){Remove-Item -LiteralPath $path -Force}
+            }
+            if(!(Get-ChildItem -LiteralPath $locale -Force)){Remove-Item -LiteralPath $locale}
+        }
+        if(!(Get-ChildItem -LiteralPath $dest -Force)){Remove-Item -LiteralPath $dest}
+    }
+    Write-Output 'Shittim removed. Restart DeepSeek Harness.'
+    exit
+}
+if((& $dsh -V | Out-String).Trim() -ne '0.4.0-rc.1'){throw 'Requires DSH 0.4.0-rc.1'}
+if((Test-Path -LiteralPath $dest) -and !(Test-Path -LiteralPath "$dest\package.json")){throw 'Target directory already exists'}
+$package=Join-Path $PSScriptRoot 'dist'
+if(Test-Path -LiteralPath $dest){
+    if((Get-Item -LiteralPath $dest).LinkType -or (Get-Content -LiteralPath "$dest\package.json" -Raw | ConvertFrom-Json).name -ne 'dsh-shittim-local'){throw 'Unexpected plugin target'}
+    $obsoleteCursorLicense=Join-Path $dest 'CURSORS-LICENSE.txt'
+    if(Test-Path -LiteralPath $obsoleteCursorLicense -PathType Leaf){Remove-Item -LiteralPath $obsoleteCursorLicense -Force}
+}
+$wallpaper=if($env:SHITTIM_WALLPAPER){$env:SHITTIM_WALLPAPER}else{'D:\AnimeLogon\Library\wallpapers\babef41b6293319d'}
+if((Test-Path "$PSScriptRoot\node_modules\sharp") -and (Test-Path "$wallpaper\assets") -and (Get-Command node -ErrorAction SilentlyContinue)){
+    & node "$PSScriptRoot\build.mjs" $dest
+    if($LASTEXITCODE){throw 'Build failed'}
+}else{
+    if(!(Test-Path -LiteralPath "$package\client.js")){throw 'Run npm ci and node build.mjs first'}
+    New-Item -Path $dest -ItemType Directory -Force | Out-Null
+    Copy-Item -Path "$package\*" -Destination $dest -Recurse -Force
+}
+& $dsh plugin --profile desktop add "link:$dest"
+if($LASTEXITCODE){throw 'DSH installation failed'}
+Write-Output 'Restart DeepSeek Harness to apply Shittim.'
+
+
