@@ -1,7 +1,66 @@
 {
+  "name": "dsh-shittim-local",
+  "version": "0.5.0",
+  "description": "碧蓝档案（Blue Archive）什亭之匣主题，为 DeepSeek Harness（DSH）添加阿罗娜（Arona）与普拉纳（Plana）互动角色、昼夜教室、动态壁纸和启动画面。新会话与常规工作区可分别设置背景。",
+  "keywords": [
+    "dsh-plugin",
+    "deepseek-harness",
+    "碧蓝档案",
+    "Blue Archive",
+    "BlueArchive",
+    "什亭之匣",
+    "Shittim Chest",
+    "阿罗娜",
+    "Arona",
+    "普拉纳",
+    "Plana",
+    "DSH主题",
+    "主题",
+    "动态壁纸",
+    "教室背景",
+    "昼夜切换",
+    "theme",
+    "wallpaper"
+  ],
+  "icon": "./icon.svg",
+  "type": "module",
+  "main": "index.js",
+  "exports": {
+    ".": "./index.js",
+    "./client": "./client.js",
+    "./icon": "./icon.svg",
+    "./locale/*.json": "./locale/*.json"
+  },
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/2980325744/dsh-BlueArchive-Shittim-Chest.git"
+  },
+  "homepage": "https://github.com/2980325744/dsh-BlueArchive-Shittim-Chest#readme",
+  "bugs": {
+    "url": "https://github.com/2980325744/dsh-BlueArchive-Shittim-Chest/issues"
+  },
+  "license": "MITNC-1.0",
+  "engines": {
+    "dsh": "0.4.0-rc.1"
+  },
+  "dsh": {
+    "manifestVersion": 1,
+    "bundle": {
+      "patch": "./cordis.patch.yml"
+    },
+    "client": {
+      "platform": "web",
+      "inject": [
+        "@deepseek-ai/dsh-client-ui-slots"
+      ]
+    }
+  },
   "dependencies": {
     "@esotericsoftware/spine-webgl": "4.2.121",
     "esbuild": "0.28.2",
     "sharp": "0.35.6"
+  },
+  "scripts": {
+    "prepare": "node build.mjs ."
   }
 }
