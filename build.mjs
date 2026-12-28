@@ -63,13 +63,14 @@ css=css.replace('/*__SK_CURSOR_RULES__*/',cursorRules)
 mkdirSync(out,{recursive:true})
 try{unlinkSync(join(out,'CURSORS-LICENSE.txt'))}catch{}
 const repository='https://github.com/2980325744/dsh-BlueArchive-Shittim-Chest'
+const {version}=JSON.parse(read(join(root,'package.json'),'utf8'))
 const description='碧蓝档案（Blue Archive）什亭之匣主题，为 DeepSeek Harness（DSH）添加阿罗娜（Arona）与普拉纳（Plana）互动角色、昼夜教室、动态壁纸和启动画面。新会话与常规工作区可分别设置背景。'
 const keywords=[
  'dsh-plugin','deepseek-harness','碧蓝档案','Blue Archive','BlueArchive','什亭之匣','Shittim Chest',
  '阿罗娜','Arona','普拉纳','Plana','DSH主题','主题','动态壁纸','教室背景','昼夜切换','theme','wallpaper'
 ]
 write(join(out,'package.json'),JSON.stringify({
- name:'dsh-shittim-local',version:'0.5.0',description,keywords,icon:'./icon.svg',type:'module',main:'index.js',
+ name:'dsh-shittim-local',version,description,keywords,icon:'./icon.svg',type:'module',main:'index.js',
  exports:{'.':'./index.js','./client':'./client.js','./icon':'./icon.svg','./locale/*.json':'./locale/*.json'},
  repository:{type:'git',url:repository+'.git'},homepage:repository+'#readme',bugs:{url:repository+'/issues'},license:'MITNC-1.0',
  engines:{dsh:'0.4.0-rc.1'},

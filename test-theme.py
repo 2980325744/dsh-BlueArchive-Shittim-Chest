@@ -14,6 +14,9 @@ errors=[]
 def check_discovery_metadata():
     package=base/'dist'
     manifest=json.loads((package/'package.json').read_text(encoding='utf8'))
+    published=json.loads((base/'package.json').read_text(encoding='utf8'))
+    lock=json.loads((base/'package-lock.json').read_text(encoding='utf8'))
+    assert manifest['version']==published['version']==lock['version']==lock['packages']['']['version']
     expected_keywords={'dsh-plugin','deepseek-harness','碧蓝档案','Blue Archive','BlueArchive','什亭之匣','Shittim Chest','阿罗娜','Arona','普拉纳','Plana','主题','动态壁纸','昼夜切换','theme'}
     assert expected_keywords.issubset(set(manifest.get('keywords',[]))), 'Plugin search keywords are incomplete'
     assert manifest['name']=='dsh-shittim-local'
@@ -26,7 +29,7 @@ def check_discovery_metadata():
         assert meta['title']==title
         assert all(name in meta['description'] for name in names)
     readme=(base/'readme.md').read_text(encoding='utf8')
-    assert readme.startswith('# 碧蓝档案·什亭之匣 ')
+    assert readme.splitlines()[0]==f"# 碧蓝档案·什亭之匣 {manifest['version']}"
     assert all(word in readme for word in ('Blue Archive','Shittim Chest','Arona','Plana'))
 
 
