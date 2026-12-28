@@ -32,34 +32,14 @@ Blue Archive · Shittim Chest 为 DeepSeek Harness（DSH）带来随昼夜变化
 <details>
 <summary>从 GitHub 安装</summary>
 
-GitHub 安装会自动构建插件。先确认 Shittim Logon 素材位于默认的 `D:\AnimeLogon\Library\wallpapers\babef41b6293319d`，然后在 PowerShell 中运行：
+在 DSH 的 **插件 → 添加插件** 中输入 `github:2980325744/dsh-BlueArchive-Shittim-Chest`，点击安装即可。仓库已包含可直接加载的插件文件，安装时不需要 Node.js、壁纸路径或额外的构建权限。安装完成后重启 DSH，让新 bundle 生效。
+
+以后在插件管理器中点击更新即可拉取最新提交。
+
+也可以使用命令行安装：
 
 ```powershell
-$workspace = Join-Path $HOME '.dsh\profiles\desktop\pnpm-workspace.yaml'
-if (-not (Select-String -LiteralPath $workspace -Pattern 'dsh-shittim-local@git\+https://github.com/2980325744/dsh-BlueArchive-Shittim-Chest.git' -Quiet)) {
-    Add-Content -LiteralPath $workspace "`nallowBuilds:`n  dsh-shittim-local@git+https://github.com/2980325744/dsh-BlueArchive-Shittim-Chest.git: true"
-}
 & 'D:\deepseek\resources\runtime\cli\bin\dsh.cmd' plugin --profile desktop add "github:2980325744/dsh-BlueArchive-Shittim-Chest"
-```
-
-`allowBuilds` 只需在首次从 GitHub 安装时添加一次。文件中已有这个区块时，不要重复添加。
-
-以后拉取最新提交时使用：
-
-```powershell
-& 'D:\deepseek\resources\runtime\cli\bin\dsh.cmd' plugin --profile desktop update dsh-shittim-local
-```
-
-如果素材在其他目录，先设置包含 `assets` 文件夹的壁纸目录，再执行安装命令：
-
-```powershell
-$env:SHITTIM_WALLPAPER = 'D:\你的壁纸目录'
-```
-
-已经通过 `安装.cmd` 安装过本地版本时，先退出 DSH 并移除旧版本：
-
-```powershell
-& 'D:\deepseek\resources\runtime\cli\bin\dsh.cmd' plugin --profile desktop remove dsh-shittim-local
 ```
 
 </details>
