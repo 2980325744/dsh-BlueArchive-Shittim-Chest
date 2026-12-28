@@ -44,6 +44,12 @@ if (-not (Select-String -LiteralPath $workspace -Pattern 'dsh-shittim-local@git\
 
 `allowBuilds` 只需在首次从 GitHub 安装时添加一次。文件中已有这个区块时，不要重复添加。
 
+以后拉取最新提交时使用：
+
+```powershell
+& 'D:\deepseek\resources\runtime\cli\bin\dsh.cmd' plugin --profile desktop update dsh-shittim-local
+```
+
 如果素材在其他目录，先设置包含 `assets` 文件夹的壁纸目录，再执行安装命令：
 
 ```powershell
