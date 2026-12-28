@@ -6,8 +6,8 @@ $dest=Join-Path $base 'local-plugins\dsh-shittim-local'
 if($Remove){
     & $dsh plugin --profile desktop remove dsh-shittim-local
     if($LASTEXITCODE){throw 'DSH remove failed'}
-    if((Test-Path -LiteralPath "$dest\package.json") -and !(Get-Item -LiteralPath $dest).LinkType -and (Get-Content -LiteralPath "$dest\package.json" -Raw | ConvertFrom-Json).name -eq 'dsh-shittim-local'){
-        foreach($file in 'client.js','index.js','cordis.patch.yml','icon.svg','SPINE-LICENSE.txt','CURSORS-LICENSE.txt','package.json'){
+    if((Test-Path -LiteralPath "$dest\package.json") -and !(Get-Item -LiteralPath $dest).LinkType -and (Get-Content -LiteralPath "$dest\package.json" -Raw -Encoding UTF8 | ConvertFrom-Json).name -eq 'dsh-shittim-local'){
+        foreach($file in 'client.js','index.js','cordis.patch.yml','icon.svg','overview.zh.md','overview.en.md','SPINE-LICENSE.txt','CURSORS-LICENSE.txt','package.json'){
             $path=Join-Path $dest $file
             if(Test-Path -LiteralPath $path -PathType Leaf){Remove-Item -LiteralPath $path -Force}
         }
@@ -28,7 +28,7 @@ if((& $dsh -V | Out-String).Trim() -ne '0.4.0-rc.1'){throw 'Requires DSH 0.4.0-r
 if((Test-Path -LiteralPath $dest) -and !(Test-Path -LiteralPath "$dest\package.json")){throw 'Target directory already exists'}
 $package=Join-Path $PSScriptRoot 'dist'
 if(Test-Path -LiteralPath $dest){
-    if((Get-Item -LiteralPath $dest).LinkType -or (Get-Content -LiteralPath "$dest\package.json" -Raw | ConvertFrom-Json).name -ne 'dsh-shittim-local'){throw 'Unexpected plugin target'}
+    if((Get-Item -LiteralPath $dest).LinkType -or (Get-Content -LiteralPath "$dest\package.json" -Raw -Encoding UTF8 | ConvertFrom-Json).name -ne 'dsh-shittim-local'){throw 'Unexpected plugin target'}
     $obsoleteCursorLicense=Join-Path $dest 'CURSORS-LICENSE.txt'
     if(Test-Path -LiteralPath $obsoleteCursorLicense -PathType Leaf){Remove-Item -LiteralPath $obsoleteCursorLicense -Force}
 }
