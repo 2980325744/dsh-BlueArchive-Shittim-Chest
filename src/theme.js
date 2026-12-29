@@ -1,11 +1,11 @@
 function mount(ctx,React,css,images,models,voices){
  const root=document.documentElement, style=document.createElement('style')
- const scene=classroom(models,playVoice),water=ocean(), reduced=matchMedia('(prefers-reduced-motion: reduce)')
+ const water=ocean(), reduced=matchMedia('(prefers-reduced-motion: reduce)')
  const key='shittim-v2'
  const introKey='shittim-intro-played-v1'
  let introPlayed=false
  try{introPlayed=sessionStorage.getItem(introKey)==='1'}catch{}
- const defaults={enabled:true,sky:'auto',motion:!reduced.matches,intro:!reduced.matches,dayPose:'random',nightPose:'random',clock:true,date:true,sidebar:true,voice:true,subtitles:false,dayStyle:'ocean',nightStyle:'deep',loading:'classic',home:reduced.matches?'static':'dynamic',workspace:'static',cursorEnabled:true,cursorStyle:'regular',cursorSize:'normal'}
+ const defaults={enabled:true,sky:'auto',motion:!reduced.matches,workspaceWater:false,workspaceDuty:'arona',workspaceGaze:true,intro:!reduced.matches,dayPose:'random',nightPose:'random',clock:true,date:true,sidebar:true,voice:true,voiceLipsync:true,sceneVoice:true,voiceIdle:'30',subtitles:true,subtitleStyle:'semi',dayStyle:'ocean',nightStyle:'deep',loading:'classic',home:reduced.matches?'static':'dynamic',workspace:'static',cursorEnabled:true,cursorStyle:'regular',cursorSize:'normal'}
  const state={...defaults}
  try{
   state.sky=localStorage.getItem('shittim-sky')||'auto'
@@ -20,8 +20,23 @@ function mount(ctx,React,css,images,models,voices){
   if(stored?.clock===false&&stored.date===undefined)state.date=false
  }catch{}
  if(!['auto','night','day'].includes(state.sky))state.sky='auto'
+ const idleOptions={'0':'关闭','15':'15 秒','30':'30 秒','60':'1 分钟','120':'2 分钟','300':'5 分钟','600':'10 分钟'}
+ if(!Object.hasOwn(idleOptions,state.voiceIdle))state.voiceIdle=defaults.voiceIdle
+ if(!['semi','transparent'].includes(state.subtitleStyle))state.subtitleStyle=defaults.subtitleStyle
+ const voice=classroomVoice(voices,state),scene=classroom(models,voice)
  if(!['regular','millennium'].includes(state.cursorStyle))state.cursorStyle=defaults.cursorStyle
  if(!['small','normal','large','extra'].includes(state.cursorSize))state.cursorSize=defaults.cursorSize
+ if(!['off','arona','plana','daily'].includes(state.workspaceDuty))state.workspaceDuty=defaults.workspaceDuty
+ if(typeof state.workspaceGaze!=='boolean')state.workspaceGaze=defaults.workspaceGaze
+ function syncDutyDate(){
+  if(state.workspaceDuty!=='daily')return
+  const day=new Date().toLocaleDateString('sv-SE')
+  if(state.workspaceDutyDate===day&&['arona','plana'].includes(state.workspaceDutyRole))return
+  state.workspaceDutyDate=day
+  state.workspaceDutyRole=Math.random()<.5?'arona':'plana'
+  try{localStorage.setItem(key,JSON.stringify(state))}catch{}
+ }
+ if(typeof state.workspaceWater!=='boolean')state.workspaceWater=defaults.workspaceWater
  state.sceneVersion=1
  delete state.pose
  const picks={}
@@ -90,15 +105,22 @@ function mount(ctx,React,css,images,models,voices){
   selectRow('sky','昼夜模式',{auto:'跟随时间',day:'白天',night:'夜晚'}),
   '<p>06:00 切换白天，18:00 进入黄昏，21:00 切换夜晚。</p>',
   selectRow('home','新会话背景',modes),
+  checkRow('motion','新会话水波纹'),
   selectRow('workspace','常规工作区背景',modes),
-  '<p>随机场景在进入新会话时更换。静态教室保留同一画面，水面与光影可单独关闭。</p>',
+  selectRow('workspaceDuty','工作区值日生',{arona:'阿罗娜',plana:'普拉纳',daily:'每日随机',off:'关闭'}),
+  checkRow('workspaceGaze','角色视线跟随鼠标'),
+  checkRow('workspaceWater','工作区水波纹'),
+  '<p>每日随机会在本地日期变化后重新选择。值日生和新会话前景角色都会跟随鼠标转头，可单独关闭。</p>',
+  '<p>随机场景在进入新会话时更换。水波纹仅显示在教室水面上，系统开启「减少动态效果」时暂停。</p>',
   '<div class="sk-periods">',
   periodSettings('day','白天'),
   periodSettings('night','夜晚'),
   '</div><h4>界面显示</h4>',
   checkRow('clock','时钟'),checkRow('date','日期'),checkRow('sidebar','左侧栏'),
   '<p>按 Alt + Shift + B 可随时恢复或隐藏左侧栏。</p>',
-  checkRow('motion','水面与光影'),checkRow('voice','日语语音'),checkRow('subtitles','显示字幕'),
+  '<h4>语音与字幕</h4>',checkRow('voice','日语语音'),checkRow('voiceLipsync','语音口型同步'),checkRow('subtitles','显示中文字幕'),selectRow('subtitleStyle','字幕背景',{semi:'半透明',transparent:'透明'}),
+  checkRow('sceneVoice','场景入场与待机语音'),selectRow('voiceIdle','待机语音间隔',idleOptions),
+  '<p>点击角色唤醒她。站定后，轻点可听应答，按住头部左右拖动可以摸头。</p>',
   '<h4>光标</h4>',checkRow('cursorEnabled','启用配套光标'),selectRow('cursorStyle','样式',{regular:'Blue Archive 普通版',millennium:'Millennium 千年版'}),selectRow('cursorSize','大小',{small:'小（24 px）',normal:'标准（32 px）',large:'大（40 px）',extra:'特大（48 px）'}),
   '<h4>载入动画</h4>',checkRow('intro','首次打开 DSH 时播放'),
   selectRow('loading','动画样式',{classic:'图标开场与等待画面',quick:'快速淡入淡出'}),
@@ -106,10 +128,7 @@ function mount(ctx,React,css,images,models,voices){
   '<p>点击画面或按 Esc 跳过。按 Alt + Shift + S 重播当前动画。</p>',
   '<footer><button type="button" data-reset>恢复默认</button><span role="status"></span></footer>'
  ].join('')
- let screen,timer,room,phase,dead=false,voiceAudio,subtitleTimer
- const subtitle=document.createElement('div')
- subtitle.id='sk-subtitle'
- subtitle.setAttribute('aria-live','polite')
+ let screen,timer,room,phase,dead=false
  function showBackdrop(period,choice){
   const id=choice.id==='off'?'empty-'+period:period+choice.id
   if(backdrop.dataset.scene===id&&backdrop.dataset.room===String(choice.room))return
@@ -118,30 +137,13 @@ function mount(ctx,React,css,images,models,voices){
   backdrop.dataset.room=choice.room
   backdrop.style.objectPosition=choice.focus+'% center'
  }
- function stopVoice(){
-  voiceAudio?.pause()
-  voiceAudio=null
-  clearTimeout(subtitleTimer)
-  subtitle.remove()
+ function clear(){
+  clearTimeout(timer)
+  if(!screen)return
+  screen.remove()
+  screen=null
+  if(!dead)voice.refresh()
  }
- function playVoice(role,item){
-  if(item.host!==room)return
-  item.onForegroundEnd=stopVoice
-  if(!state.enabled||!state.voice)return
-  const prefix=role==='plana'?'NP0035':'Arona'
-  const source=voices?.ja?.[prefix+'_Default_TTS']
-  if(!source)return
-  voiceAudio?.pause()
-  voiceAudio=new Audio(source)
-  voiceAudio.play().catch(()=>{})
-  if(state.subtitles){
-   subtitle.textContent=role==='plana'?'普拉纳':'阿罗娜'
-   if(!subtitle.isConnected)document.body.append(subtitle)
-   clearTimeout(subtitleTimer)
-   subtitleTimer=setTimeout(()=>subtitle.remove(),2400)
-  }
- }
- function clear(){clearTimeout(timer);screen?.remove();screen=null}
  function sky(){
   const hour=new Date().getHours()
   return state.sky==='auto'?(hour<6||hour>=21?'night':'day'):state.sky
@@ -170,7 +172,6 @@ function mount(ctx,React,css,images,models,voices){
   }
   if(host)phase=host.dataset.phase
   const pose=selected(period)
-  scene(room,period,dynamic&&(pose.id!=='off'||state.motion)?pose:null,home&&state.clock,home&&state.date)
   if(room){
    if(room.dataset.skRoom!==mode)room.dataset.skRoom=mode
    showBackdrop(period,pose)
@@ -179,21 +180,27 @@ function mount(ctx,React,css,images,models,voices){
    const dusk=state.sky==='auto'?Math.max(0,Math.min(1,(hour-18)/2,21-hour),Math.min(1,7-hour,hour-5)):0
    room.style.setProperty('--sk-dusk',dusk.toFixed(3))
   }
-  water(state.motion&&room,period==='night')
+  const waves=!reduced.matches&&(home?state.motion:state.workspaceWater)
+  const dutyRole=state.workspaceDuty==='daily'?state.workspaceDutyRole:state.workspaceDuty
+  scene(home?room:host,period,dynamic&&(pose.id!=='off'||waves)?pose:null,home&&state.clock,home&&state.date,home?'off':dutyRole,state.workspaceGaze)
+  water(waves&&room,period==='night',pose.focus)
  }
  function resetRoot(){
   delete root.dataset.sky
   delete root.dataset.skPalette
   delete root.dataset.skSidebar
+  delete root.dataset.skSubtitleStyle
   delete root.dataset.skCursorStyle
   delete root.dataset.skCursorSize
   delete root.dataset.skCursorEnabled
  }
  function update(){
+  syncDutyDate()
   if(state.enabled){
    root.dataset.sky=sky()
    root.dataset.skPalette=state[sky()+'Style']
    root.dataset.skSidebar=state.sidebar?'show':'hide'
+   root.dataset.skSubtitleStyle=state.subtitleStyle
    if(state.cursorEnabled){
     root.dataset.skCursorEnabled='true'
     root.dataset.skCursorStyle=state.cursorStyle
@@ -203,9 +210,7 @@ function mount(ctx,React,css,images,models,voices){
     delete root.dataset.skCursorStyle
     delete root.dataset.skCursorSize
    }
-  }else{resetRoot();restoreBoot();clear();stopVoice()}
-  if(!state.voice)voiceAudio?.pause()
-  if(!state.subtitles)subtitle.remove()
+  }else{resetRoot();restoreBoot();clear()}
   for(const panel of panels){
    preview(panel)
    for(const el of panel.querySelectorAll('input,[data-sk-select],[data-preview]')){
@@ -220,6 +225,7 @@ function mount(ctx,React,css,images,models,voices){
    }
   }
   syncRoom()
+  voice.refresh()
  }
  function save(){
   let result='已自动保存'
@@ -240,6 +246,7 @@ function mount(ctx,React,css,images,models,voices){
   screen.onclick=clear
   screen.onanimationend=e=>{if(e.target===screen)clear()}
   document.body.append(screen)
+  voice.refresh()
   timer=setTimeout(clear,state.loading==='quick'?1550:3200)
  }
  function playIntro(){
@@ -320,13 +327,14 @@ function mount(ctx,React,css,images,models,voices){
  document.addEventListener('keydown',shortcut,true)
  update()
  function onVisible(){
-  if(document.hidden)clear()
+  if(document.hidden){clear();voice.refresh()}
   else{
    update()
    if(!document.querySelector('dialog[open]'))playIntro()
   }
  }
  document.addEventListener('visibilitychange',onVisible)
+ reduced.addEventListener('change',syncRoom)
  playIntro()
  const changes=new MutationObserver(entries=>{
   if(entries.some(e=>e.target.matches('[class$="_root"]')))syncRoom()
@@ -334,10 +342,11 @@ function mount(ctx,React,css,images,models,voices){
  changes.observe(document.body,{attributes:true,subtree:true,attributeFilter:['data-phase']})
  const check=setInterval(()=>{
   if(document.hidden)return
+  syncDutyDate()
   if(state.enabled&&root.dataset.sky!==sky())update()
   else syncRoom()
  },800)
- return ()=>{dead=true;changes.disconnect();document.removeEventListener('visibilitychange',onVisible);clearInterval(check);stopVoice();clear();detachRoom();scene(null);water(false);restoreBoot();style.remove();resetRoot();document.removeEventListener('keydown',shortcut,true)}
+ return ()=>{dead=true;changes.disconnect();reduced.removeEventListener('change',syncRoom);document.removeEventListener('visibilitychange',onVisible);clearInterval(check);clear();detachRoom();scene(null);water(false);restoreBoot();style.remove();resetRoot();document.removeEventListener('keydown',shortcut,true)}
 }
 
 

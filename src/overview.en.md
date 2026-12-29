@@ -4,7 +4,13 @@ The classroom changes from day to night with your local time. Choose a favorite 
 
 In the animated classroom, click Arona or Plana to bring her beside the input box. The camera stays in place, and she stays in the foreground after her Japanese voice line ends. If both characters are present, click the other one to switch. Press `Esc`, change scenes or switch between day and night to return to the classroom.
 
-Open **Settings** to choose an animated classroom, a still image or the default DSH background separately for new sessions and the workspace. You can also adjust colors, voices and the clock. Changes save automatically.
+Once she settles, click her to hear a reply. Foreground characters and workspace duty students move their mouths with their voices. Press and hold on her head, then drag from side to side to pat her. Release to let her return to idle. In **Settings**, you can toggle lip sync, show Simplified Chinese subtitles, toggle scene voices and adjust the interval between idle lines. The system's reduced motion setting pauses lip sync.
+
+Choose an animated classroom, a still image or the default DSH background separately for new sessions and the workspace. You can also adjust colors and the clock. Changes save automatically.
+
+Choose Arona (the default), Plana, Daily random or Off under **Workspace duty student**. Daily random picks a student once per local calendar day and keeps that choice across restarts. The student in the lower right turns her head slightly and looks toward the pointer. A character brought into the foreground in a new session follows the pointer as well. **Character follows the pointer** turns both behaviors off. Click her to hear a reply, or hold and drag across her head to pat her.
+
+The two classroom backgrounds have separate ripple switches. Workspace ripples are off by default. The default DSH background has no ripples. The system’s reduced motion setting pauses ripples, gaze tracking and head pats.
 
 - `Alt + Shift + D` switches between day and night.
 - `Alt + Shift + B` shows or hides the sidebar.

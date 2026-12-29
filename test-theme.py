@@ -208,10 +208,378 @@ def check_plugin_controls(page):
     assert color(buttons.first,'color')[:3]==[255,255,255]
     probe.close()
 
+def check_voices(browser):
+    client=(base/'dist/client.js').read_text(encoding='utf8')
+    data,_=json.JSONDecoder().raw_decode(client,client.rindex('{"ja":{'))
+    ids=set(data['ja'])
+    assert len(ids)==84 and ids==set(data['subtitles'])
+    assert all(text.strip() for text in data['subtitles'].values())
+    assert [len(data['rooms'][key]) for key in ('day','night')]==[8,7]
+    used=set()
+    for group in [*data['foreground'].values(),*data['rooms']['day'].values(),*data['rooms']['night'].values()]:
+        for pool in group.values():
+            for entry in pool:
+                used.update(entry if isinstance(entry,list) else [entry])
+    assert used==ids,used^ids
+    probe=browser.new_page()
+    durations=probe.evaluate("""async clips=>{
+      const context=new OfflineAudioContext(1,1,44100)
+      return Promise.all(Object.values(clips).map(async src=>{
+        const bytes=Uint8Array.from(atob(src.split(',')[1]),c=>c.charCodeAt(0))
+        return (await context.decodeAudioData(bytes.buffer)).duration
+      }))
+    }""",data['ja'])
+    assert min(durations)>0
+    probe.clock.install()
+    probe.set_content('<canvas></canvas>')
+    probe.add_script_tag(path=base/'src/voice.js')
+    data['ja']={key:key for key in ids}
+    probe.evaluate("""data=>{
+      window.historyIds=[]
+      window.Audio=class {
+        constructor(id){this.id=id;this.currentTime=2}
+        play(){
+          if(window.current)throw Error('Overlapping audio')
+          window.current=this
+          historyIds.push(this.id)
+          this.onplaying()
+          return Promise.resolve()
+        }
+        pause(){window.current=null}
+      }
+      window.finish=()=>{const clip=window.current;window.current=null;clip.onended()}
+      window.settings={enabled:true,voice:true,sceneVoice:true,voiceIdle:'15',subtitles:true}
+      window.voice=classroomVoice(data,settings)
+      window.room={sky:'night',pose:{id:'03'},canvas:document.querySelector('canvas'),host:document.body}
+      voice.enter(room)
+      finish()
+      finish()
+      finish()
+    }""",data)
+    assert probe.evaluate('historyIds')==['Arona_Work_PlanaWatchSky_In_1_1','NP0035_Work_PlanaWatchSky_In_1_2','Arona_Work_PlanaWatchSky_In_1_3']
+    probe.clock.fast_forward(14000)
+    assert probe.locator('#sk-subtitle').count()==0
+    probe.clock.fast_forward(1100)
+    assert probe.locator('#sk-subtitle span').inner_text()=='那边怎么样？'
+    probe.evaluate('finish()')
+    assert probe.locator('#sk-subtitle b').inner_text()=='普拉纳'
+    probe.evaluate("settings.voiceIdle='0';voice.refresh();finish()")
+    probe.clock.fast_forward(60000)
+    assert probe.evaluate('historyIds.length')==5
+    probe.evaluate("settings.voiceIdle='15';voice.refresh();room.front={};voice.wake('plana')")
+    assert probe.evaluate('current.id')=='NP0035_Work_PlanaWatchSky_Exit_1'
+    probe.evaluate("voice.greet('plana')")
+    assert probe.evaluate('current.id')=='NP0035_Work_PlanaWatchSky_Exit_1'
+    probe.evaluate('finish()')
+    assert probe.evaluate('current.id').startswith('NP0035_Work_In_')
+    probe.evaluate("voice.reply('plana');voice.reply('plana')")
+    a,b=probe.evaluate('historyIds.slice(-2)')
+    assert a!=b and all(key.startswith('NP0035_Work_Talk_') for key in (a,b))
+    probe.evaluate('room.front=null;voice.back()')
+    probe.clock.fast_forward(15500)
+    assert probe.evaluate('current.id')=='Arona_Work_PlanaWatchSky_Talk_1_1'
+    probe.evaluate('settings.sceneVoice=false;voice.refresh()')
+    assert probe.evaluate('current') is None
+    probe.evaluate('settings.sceneVoice=true;voice.refresh();voice.leave()')
+    probe.clock.fast_forward(60000)
+    assert probe.evaluate('current') is None and probe.locator('#sk-subtitle').count()==0
+    probe.evaluate("""()=>{
+      const play=Audio.prototype.play
+      Audio.prototype.play=function(){
+        Audio.prototype.play=play
+        return Promise.reject(new DOMException('Blocked','NotAllowedError'))
+      }
+      voice.enter(room)
+    }""")
+    assert probe.evaluate('current') is None
+    probe.mouse.click(10,10)
+    assert probe.evaluate('current.id')=='Arona_Work_PlanaWatchSky_In_1_1'
+    probe.evaluate("""()=>{
+      Object.defineProperty(document,'hidden',{value:true,configurable:true})
+      voice.refresh()
+    }""")
+    assert probe.evaluate('current') is None and probe.locator('#sk-subtitle').count()==0
+    probe.evaluate('delete document.hidden;voice.refresh()')
+    probe.clock.fast_forward(16000)
+    assert probe.evaluate('current.id')=='Arona_Work_PlanaWatchSky_Talk_1_1'
+    probe.evaluate('voice.leave()')
+    probe.close()
+
+def check_duty_gaze(probe,role):
+    canvas=probe.locator('#sk-duty')
+    box=canvas.bounding_box()
+    probe.evaluate("""()=>{
+      duty.state.timeScale=0
+      const head=duty.skeleton.findBone('Head_Rot')
+      const tip=duty.skeleton.findBone('B_Hair_02e')
+      window.face=()=>{
+        const [l,r]=['L_Eye_01','R_Eye_01'].map(name=>duty.skeleton.findSlot(name).bone)
+        return [head.worldX,head.worldY,(l.worldX+r.worldX)/2-head.worldX,(l.worldY+r.worldY)/2-head.worldY,
+          head.getWorldRotationX(),tip?.worldX??0]
+      }
+      const hair=duty.role==='arona'?['F_Hair_02','Head_Hair_03','B_R_Hair_01']:['F_Hair_02','B_L_Hair_04','R_Hair_044']
+      const hairPose=()=>hair.flatMap(name=>{
+        const slot=duty.skeleton.findSlot(name),mesh=slot.attachment
+        const points=new Float32Array(mesh.worldVerticesLength)
+        mesh.computeWorldVertices(slot,0,points.length,points,0,2)
+        const local=[]
+        for(let i=0;i<points.length;i+=2){
+          const p=head.worldToLocal({x:points[i],y:points[i+1]})
+          local.push(p.x,p.y)
+        }
+        return local
+      })
+      const initial=hairPose()
+      window.hairError=()=>Math.max(...hairPose().map((n,i)=>Math.abs(n-initial[i])))
+      window.rest=face()
+    }""")
+    x=box['x']+box['width']*.5
+    y=box['y']+box['height']*.24
+    for name,px,py,axis,sign in [('left',x-180,y,0,-1),('right',995,y,0,1),('up',x,y-240,1,1),('down',x,695,1,-1)]:
+        probe.mouse.move(px,py)
+        probe.wait_for_function("""([axis,sign])=>{
+          const v=face()
+          return (v[axis]-rest[axis])*sign>4&&(v[axis+2]-rest[axis+2])*sign>2
+        }""",arg=[axis,sign],timeout=2000)
+        if name=='left':
+            probe.wait_for_timeout(650)
+            assert probe.evaluate("Math.abs(face()[0]-rest[0])<12"), f'{role} head drifted'
+            assert probe.evaluate("face()[4]-rest[4]>2"), f'{role} head did not tilt'
+            if role=='plana':
+                assert probe.evaluate("Math.abs(face()[5]-rest[5])<15"), 'Long hair swung rigidly with the head'
+        slip=probe.evaluate('hairError()')
+        assert slip<.1, f'{role} hair slipped {slip:.2f} units relative to the head looking {name}'
+        assert canvas.bounding_box()==box
+    centered='face().every((n,i)=>Math.abs(n-rest[i])<.1)&&hairError()<.1'
+    probe.evaluate("window.dispatchEvent(new Event('blur'))")
+    probe.wait_for_function(centered,timeout=2000)
+    probe.mouse.move(25,25)
+    probe.wait_for_function("face()[0]<rest[0]-3",timeout=2000)
+    probe.emulate_media(reduced_motion='reduce')
+    probe.wait_for_function(centered,timeout=1500)
+    probe.mouse.move(995,10)
+    probe.emulate_media(reduced_motion='no-preference')
+    probe.wait_for_timeout(180)
+    assert probe.evaluate(centered)
+    probe.mouse.move(30,30)
+    probe.wait_for_function("face()[0]<rest[0]-3",timeout=2000)
+    probe.evaluate("sync(host,'day',null,false,false,duty.role,false)")
+    probe.mouse.move(995,690)
+    probe.wait_for_timeout(180)
+    assert probe.evaluate(centered)
+    probe.evaluate("duty.state.timeScale=1;sync(host,'day',null,false,false,duty.role,true)")
+    probe.mouse.move(30,30)
+    probe.wait_for_function("face()[0]<rest[0]-3&&hairError()>1",timeout=2500)
+
+
+def check_duty_models(browser):
+    client=(base/'dist/client.js').read_text(encoding='utf8')
+    models,_=json.JSONDecoder().raw_decode(client,client.index('{"triangle":'))
+    runtime=client[client.index('var spine='):client.index('function customizeBoot(')]
+    probe=browser.new_page(viewport={'width':1000,'height':700},reduced_motion='no-preference')
+    probe.on('pageerror',lambda error:errors.append(str(error)))
+    probe.set_content('<style>body{margin:0}#host{position:relative;height:700px}canvas{position:absolute}</style><div id="host"></div>')
+    probe.add_script_tag(content=runtime)
+    probe.add_script_tag(path=base/'src/scene.js')
+    probe.evaluate("""models=>{
+      window.levels={arona:null,plana:null}
+      window.sync=classroom(models,{setDuty(item){window.duty=item},mouth(role){return levels[role]}})
+      window.host=document.querySelector('#host')
+      window.mouthSlot=()=>duty.skeleton.findSlot(duty.role==='arona'?'Mouse_01':'Mouth_01')
+      window.mouthScale=()=>[mouthSlot().bone.scaleX,mouthSlot().bone.scaleY]
+      window.mouthSize=()=>{
+        const slot=mouthSlot(),attachment=slot.attachment
+        const points=new Float32Array(attachment.worldVerticesLength)
+        attachment.computeWorldVertices(slot,0,points.length,points,0,2)
+        const xs=[],ys=[]
+        for(let i=0;i<points.length;i+=2){xs.push(points[i]);ys.push(points[i+1])}
+        return {width:Math.max(...xs)-Math.min(...xs),height:Math.max(...ys)-Math.min(...ys)}
+      }
+    }""",models)
+    for role,closed in (('arona','Mouse_01'),('plana','Mouth_01')):
+        probe.evaluate("role=>sync(host,'day',null,false,false,role,true)",role)
+        probe.wait_for_selector(f'#sk-duty[data-role={role}][data-ready]',timeout=6000)
+        assert probe.evaluate('Number.isFinite(duty.gaze.head.worldX)&&Number.isFinite(duty.gaze.head.worldY)'), f'{role} head has invalid coordinates on entry'
+        check_duty_gaze(probe,role)
+        probe.evaluate("duty.state.timeScale=0;sync(host,'day',null,false,false,duty.role,false)")
+        assert probe.evaluate('mouthSlot().attachment.name')==closed
+        closed_scale=probe.evaluate('mouthScale()')
+        probe.evaluate('role=>{levels[role]=.25;duty.resize()}',role)
+        probe.wait_for_timeout(150)
+        assert probe.evaluate('mouthSlot().attachment.name')!=closed, f'{role} keeps its mouth closed while speaking'
+        small=probe.evaluate('mouthSize()')
+        probe.evaluate('role=>levels[role]=.9',role)
+        probe.wait_for_timeout(180)
+        large=probe.evaluate('mouthSize()')
+        assert large['height']>small['height']*1.6, f'{role} mouth does not open vertically: {small} -> {large}'
+        assert abs(large['width']-small['width'])<(large['height']-small['height'])*.4, f'{role} mouth stretches sideways: {small} -> {large}'
+        probe.screenshot(path=out/f'sk-lipsync-{role}-open.png')
+        probe.evaluate('role=>levels[role]=0',role)
+        probe.wait_for_timeout(220)
+        assert probe.evaluate('mouthSlot().attachment.name')==closed
+        assert probe.evaluate('mouthScale()')==closed_scale
+        probe.evaluate('role=>levels[role]=.9',role)
+        probe.wait_for_timeout(150)
+        probe.emulate_media(reduced_motion='reduce')
+        probe.wait_for_timeout(150)
+        assert probe.evaluate('mouthSlot().attachment.name')==closed
+        assert probe.evaluate('mouthScale()')==closed_scale
+        probe.emulate_media(reduced_motion='no-preference')
+        probe.wait_for_timeout(150)
+        assert probe.evaluate('mouthSlot().attachment.name')!=closed
+        probe.evaluate('role=>levels[role]=null',role)
+        probe.wait_for_timeout(120)
+        assert probe.evaluate('mouthSlot().attachment.name')==closed
+        assert probe.evaluate('mouthScale()')==closed_scale
+        probe.screenshot(path=out/f'sk-lipsync-{role}-closed.png')
+    probe.evaluate('sync(null)')
+    assert probe.locator('canvas').count()==0
+    probe.close()
+
+
+def check_speech_rendering(browser):
+    client=(base/'dist/client.js').read_text(encoding='utf8')
+    models,_=json.JSONDecoder().raw_decode(client,client.index('{"triangle":'))
+    voices,_=json.JSONDecoder().raw_decode(client,client.rindex('{"ja":{'))
+    runtime=client[client.index('var spine='):client.index('function customizeBoot(')]
+    probe=browser.new_page(viewport={'width':1000,'height':700},reduced_motion='no-preference')
+    failures=[]
+    probe.on('pageerror',lambda error:failures.append(str(error)))
+    probe.set_content('<style>body{margin:0}#host{position:relative;height:700px}canvas{position:absolute}button{position:absolute;z-index:2}</style><div id="host"><button>播放语音</button></div>')
+    probe.add_script_tag(content=runtime)
+    probe.add_script_tag(path=base/'src/voice.js')
+    probe.add_script_tag(path=base/'src/scene.js')
+    probe.evaluate("""({models,voices})=>{
+      window.settings={enabled:true,voice:true,voiceLipsync:true,subtitles:false,sceneVoice:false,voiceIdle:'0'}
+      const OriginalAudio=Audio
+      window.Audio=class extends OriginalAudio {
+        constructor(src){super(src);window.clip=this}
+      }
+      window.voice=classroomVoice(voices,settings)
+      const setDuty=voice.setDuty
+      voice.setDuty=item=>{window.duty=item;setDuty(item)}
+      window.sync=classroom(models,voice)
+      window.host=document.querySelector('#host')
+      document.querySelector('button').onclick=()=>voice.reply(duty.role)
+      window.mouthSlot=()=>duty.skeleton.findSlot(duty.role==='arona'?'Mouse_01':'Mouth_01')
+    }""",{'models':models,'voices':voices})
+    for role,closed in (('arona','Mouse_01'),('plana','Mouth_01')):
+        probe.evaluate("role=>sync(host,'day',null,false,false,role,false)",role)
+        probe.wait_for_selector(f'#sk-duty[data-role={role}][data-ready]',timeout=6000)
+        assert probe.evaluate('mouthSlot().attachment.name')==closed
+        probe.locator('button').click()
+        probe.wait_for_function('closed=>mouthSlot().attachment.name!==closed',arg=closed,timeout=4000)
+        assert probe.locator('#sk-subtitle').count()==0
+        probe.evaluate('settings.voiceLipsync=false;voice.refresh()')
+        probe.wait_for_function('closed=>mouthSlot().attachment.name===closed',arg=closed,timeout=1000)
+        assert probe.evaluate('!clip.paused')
+        probe.evaluate('settings.voiceLipsync=true;voice.refresh()')
+        probe.wait_for_function('closed=>mouthSlot().attachment.name!==closed',arg=closed,timeout=3000)
+        probe.evaluate('clip.pause()')
+        probe.wait_for_function('closed=>mouthSlot().attachment.name===closed',arg=closed,timeout=1000)
+        probe.evaluate('clip.play()')
+        probe.wait_for_function('closed=>mouthSlot().attachment.name!==closed',arg=closed,timeout=3000)
+        probe.evaluate('clip.currentTime=clip.duration-.03')
+        probe.wait_for_function('clip.ended',timeout=2000)
+        probe.wait_for_function('closed=>mouthSlot().attachment.name===closed',arg=closed,timeout=1000)
+        probe.locator('button').click()
+        probe.wait_for_function('closed=>mouthSlot().attachment.name!==closed',arg=closed,timeout=4000)
+        probe.evaluate('settings.voice=false;voice.refresh()')
+        probe.wait_for_function('closed=>mouthSlot().attachment.name===closed',arg=closed,timeout=1000)
+        assert probe.evaluate('clip.paused')
+        probe.evaluate('settings.voice=true')
+    probe.evaluate('sync(null)')
+    assert probe.locator('canvas,#sk-subtitle').count()==0
+    assert failures==[],failures
+    probe.close()
+
+
+def check_lipsync(browser):
+    client=(base/'dist/client.js').read_text(encoding='utf8')
+    data,_=json.JSONDecoder().raw_decode(client,client.rindex('{"ja":{'))
+    probe=browser.new_page(reduced_motion='no-preference')
+    probe.set_content('<button>播放</button><canvas></canvas>')
+    probe.add_script_tag(path=base/'src/voice.js')
+    probe.evaluate("""data=>{
+      window.voiceData=data
+      window.settings={enabled:true,voice:true,voiceLipsync:true,sceneVoice:false,voiceIdle:'0',subtitles:false}
+      const OriginalAudio=Audio
+      window.Audio=class extends OriginalAudio {
+        constructor(src){super(src);window.clip=this}
+      }
+      window.voice=classroomVoice(data,settings)
+      Math.random=()=>0
+      window.role='arona'
+      window.duty={canvas:document.querySelector('canvas'),host:document.body,role}
+      voice.setDuty(duty)
+      document.querySelector('button').onclick=()=>voice.reply(role)
+    }""",data)
+    assert probe.evaluate("typeof voice.mouth==='function'"), 'Voice playback has no audio-driven mouth levels'
+    for role in ('arona','plana'):
+        probe.evaluate("role=>{window.role=role;voice.setDuty({...duty,role})}",role)
+        probe.locator('button').click()
+        probe.wait_for_function('role=>voice.mouth(role)>.2',arg=role,timeout=5000)
+        assert probe.evaluate('role=>voice.mouth(role)', 'plana' if role=='arona' else 'arona') is None
+        levels=probe.evaluate("""async role=>{
+          const levels=[]
+          for(let i=0;i<20;i++){
+            levels.push(voice.mouth(role))
+            await new Promise(resolve=>setTimeout(resolve,30))
+          }
+          return levels
+        }""",role)
+        assert max(level for level in levels if level is not None)>.2,levels
+        assert len({round(level,2) for level in levels if level is not None})>=3,levels
+        points=probe.evaluate("""async()=>{
+          const bytes=Uint8Array.from(atob(clip.src.split(',')[1]),c=>c.charCodeAt(0))
+          const decoded=await new OfflineAudioContext(1,1,24000).decodeAudioData(bytes.buffer)
+          const samples=decoded.getChannelData(0),step=Math.round(decoded.sampleRate/60)
+          const frames=[]
+          for(let i=0;i+step<=samples.length;i+=step){
+            let energy=0
+            for(let j=i;j<i+step;j++)energy+=samples[j]*samples[j]
+            frames.push(Math.sqrt(energy/step))
+          }
+          const loud=Math.max(...frames),quiet=Math.min(...frames)
+          return {loud:(frames.indexOf(loud)+.1)/60,quiet:(frames.indexOf(quiet)+.1)/60}
+        }""")
+        assert probe.evaluate('({role,time})=>{clip.currentTime=time;return voice.mouth(role)}',{'role':role,'time':points['loud']})>.2
+        assert probe.evaluate('({role,time})=>{clip.currentTime=time;return voice.mouth(role)}',{'role':role,'time':points['quiet']})<.1
+        probe.evaluate('settings.voiceLipsync=false;voice.refresh()')
+        assert probe.evaluate('role=>voice.mouth(role)',role) is None
+        assert probe.evaluate('!clip.paused')
+        probe.evaluate('settings.voiceLipsync=true;clip.muted=true')
+        assert probe.evaluate('role=>voice.mouth(role)',role) is None
+        probe.evaluate('clip.muted=false;clip.volume=0')
+        assert probe.evaluate('role=>voice.mouth(role)',role) is None
+        probe.evaluate('clip.volume=1')
+        probe.emulate_media(reduced_motion='reduce')
+        assert probe.evaluate('role=>voice.mouth(role)',role) is None
+        probe.emulate_media(reduced_motion='no-preference')
+        probe.locator('button').click()
+        probe.wait_for_function('clip.readyState>=2&&!clip.paused',timeout=3000)
+        probe.evaluate('()=>{clip.currentTime=clip.duration-.03;return clip.play()}')
+        probe.wait_for_function('clip.ended',timeout=2000)
+        assert probe.evaluate('role=>voice.mouth(role)',role) is None
+        probe.locator('button').click()
+        probe.wait_for_function('role=>voice.mouth(role)>.1',arg=role,timeout=5000)
+        probe.evaluate('settings.voice=false;voice.refresh()')
+        assert probe.evaluate('clip.paused')
+        assert probe.evaluate('role=>voice.mouth(role)',role) is None
+        probe.evaluate('settings.voice=true')
+    probe.evaluate('voice.setDuty(null)')
+    assert probe.locator('#sk-subtitle').count()==0
+    probe.close()
+
+
 check_discovery_metadata()
 check_overviews()
 with sync_playwright() as p:
-    browser=p.chromium.launch(channel='chrome',headless=True,args=['--enable-unsafe-swiftshader'])
+    browser=p.chromium.launch(channel='chrome',headless=True,args=['--enable-unsafe-swiftshader','--disable-audio-output'])
+    check_lipsync(browser)
+    check_duty_models(browser)
+    check_speech_rendering(browser)
+    check_voices(browser)
     page=browser.new_page(viewport={'width':1152,'height':648},reduced_motion='no-preference')
     page.on('pageerror',lambda e:errors.append(str(e)))
     page.goto((base/'dist').as_uri()+'/')
@@ -287,20 +655,42 @@ with sync_playwright() as p:
             assert 'data:image/png;base64,' in cursor_value and ',auto' in cursor_value,repr(cursor_value[:100])
     page.evaluate("()=>{const e=document.createElement('div');e.id='cursor-override-probe';e.style.cursor='wait';document.body.append(e)}")
     assert 'data:image/png;base64,' in page.locator('#cursor-override-probe').evaluate("e=>getComputedStyle(e).cursor")
+    page.evaluate("()=>document.body.insertAdjacentHTML('beforeend','<div id=cursor-panel-probe data-panel-resize-handle aria-orientation=vertical></div><div id=cursor-separator-probe role=separator aria-orientation=vertical></div>')")
+    default_cursor=page.locator('#cursor-override-probe').evaluate("e=>getComputedStyle(e).cursor")
+    for probe in ('#cursor-panel-probe','#cursor-separator-probe'):
+        cursor=page.locator(probe).evaluate("e=>getComputedStyle(e).cursor")
+        assert 'data:image/png;base64,' in cursor and cursor!=default_cursor,probe
+    page.locator('#cursor-panel-probe,#cursor-separator-probe').evaluate_all('items=>items.forEach(e=>e.remove())')
     set_option('cursorEnabled',False)
     assert page.locator('html').get_attribute('data-sk-cursor-enabled') is None
     assert page.locator('#cursor-override-probe').evaluate("e=>getComputedStyle(e).cursor")=='wait'
     page.locator('#cursor-override-probe').evaluate('e=>e.remove()')
     set_option('cursorEnabled',True)
+    duty_select=page.locator('[data-sk-select=workspaceDuty]')
+    duty_select.scroll_into_view_if_needed()
+    below=page.locator('[name=workspaceGaze]')
+    assert below.is_checked()
+    before_open=below.bounding_box()
+    duty_select.locator('[data-sk-select-trigger]').click()
+    assert duty_select.locator('.sk-select-menu').is_visible() and below.bounding_box()==before_open
+    assert duty_select.locator('[data-sk-select-option=daily]').inner_text()=='每日随机'
+    duty_select.locator('[data-sk-select-option=plana]').click()
+    assert page.locator('[name=workspaceDuty]').input_value()=='plana'
+    assert not duty_select.locator('.sk-select-menu').is_visible()
+    below.uncheck()
+    assert page.evaluate("JSON.parse(localStorage.getItem('shittim-v2')).workspaceGaze===false")
+    below.check()
+    set_option('workspaceDuty','arona')
     loading_select=page.locator('[data-sk-select=loading]')
     loading_select.locator('[data-sk-select-trigger]').click()
     assert loading_select.locator('.sk-select-menu').is_visible()
     assert loading_select.evaluate("e=>getComputedStyle(e.closest('label')).zIndex")=='10'
     loading_select.locator('[data-sk-select-trigger]').click()
     if os.environ.get('UPDATE_PREVIEW')=='1':
-        page.locator('#sk-start').evaluate('e=>e.remove()')
         settings=page.locator('.sk-integrated')
         settings.evaluate("e=>{e.style.width='640px';e.style.padding='20px';e.style.margin='24px auto';e.style.borderRadius='14px';e.style.boxShadow='0 10px 36px #00244624'}")
+        set_option('dayPose','02')
+        set_option('nightPose','extra')
         set_option('sky','day')
         set_option('cursorStyle','regular')
         set_option('cursorSize','normal')
@@ -310,6 +700,8 @@ with sync_playwright() as p:
         set_option('cursorSize','large')
         settings.screenshot(path=base/'src/preview/settings.png')
         settings.evaluate("e=>{e.style.width='';e.style.padding='';e.style.margin='';e.style.borderRadius='';e.style.boxShadow=''}")
+        set_option('dayPose','random')
+        set_option('nightPose','random')
         set_option('sky','auto')
         set_option('cursorStyle','regular')
         set_option('cursorSize','normal')
@@ -324,7 +716,29 @@ with sync_playwright() as p:
     assert page.locator('#sk-start').count()==0
     ready()
     assert page.locator('#sk-water').count()==1
-    assert page.locator('#sk-water').evaluate("e=>getComputedStyle(e).zIndex")=='1'
+    def check_water():
+        bounds=page.locator('#sk-water').evaluate("""e=>{
+            const w=e.width,h=e.height,room=e.parentElement
+            const pixels=e.getContext('2d').getImageData(0,0,w,h).data
+            const scale=Math.max(w/1600,h/450)
+            const focus=parseFloat(room.querySelector('#sk-still').style.objectPosition)/100
+            const left=(w-1600*scale)*focus
+            let wet=0,spill=0
+            for(let p=3;p<pixels.length;p+=4){
+                if(!pixels[p])continue
+                const x=(((p-3)/4)%w-left)/scale,y=Math.floor(p/4/w)/scale+450
+                if(y<478||x<490||(x<580&&y<808)||(x<738&&y<684)||
+                    (x<856&&y<635)||(x>1032&&y<550)||(x>1422&&y<587))spill++
+                wet++
+            }
+            const index=node=>Number(getComputedStyle(node).zIndex)
+            const bg=room.querySelector('#sk-scene')||room.querySelector('#sk-still')
+            return {wet,spill,behind:index(bg)<index(e)&&index(e)<0,
+                height:e.clientHeight/room.clientHeight,pointer:getComputedStyle(e).pointerEvents}
+        }""")
+        assert bounds['behind'] and bounds['pointer']=='none',bounds
+        assert bounds['wet']>100 and bounds['spill']==0 and abs(bounds['height']-.5)<.01,bounds
+    check_water()
     set_option('motion',False)
     assert page.locator('#sk-water').count()==0
     set_option('motion',True)
@@ -385,7 +799,14 @@ with sync_playwright() as p:
     page.evaluate("document.body.append(document.querySelector('.sk-integrated'))")
     page.locator('.mock_frame').evaluate('e=>e.remove()')
     assert page.locator('.sk-integrated [name=voice]').count()==1
+    assert page.locator('.sk-integrated [name=voiceLipsync]').is_checked()
+    set_option('voiceLipsync',False)
+    assert page.evaluate("JSON.parse(localStorage.getItem('shittim-v2')).voiceLipsync===false")
+    set_option('voiceLipsync',True)
+    assert page.evaluate("JSON.parse(localStorage.getItem('shittim-v2')).voiceLipsync===true")
     assert page.locator('.sk-integrated [name=subtitles]').count()==1
+    assert page.locator('.sk-integrated [name=subtitleStyle]').count()==1
+    assert page.locator('.sk-integrated [name=subtitleStyle]').input_value()=='semi'
     set_option('nightPose','00')
     set_option('dayPose','00')
     check_pose('night','00','Idle_00')
@@ -411,6 +832,29 @@ with sync_playwright() as p:
         assert page.locator('.a_root').get_attribute('data-sk-interaction')=='idle'
         assert page.locator('#sk-foreground').get_attribute('data-animation')=='Idle_01'
         assert page.locator('#sk-scene[data-action]').count()==0
+    def check_foreground_gaze(role):
+        front=page.locator('#sk-foreground')
+        box=front.bounding_box()
+        head_y=box['y']+box['height']*.16
+        page.mouse.move(12,head_y)
+        page.wait_for_function("()=>Number(document.querySelector('#sk-foreground').dataset.gazeX)<-.08",timeout=2500)
+        left=front.get_attribute('data-gaze-x')
+        page.mouse.move(page.viewport_size['width']-12,head_y)
+        page.wait_for_function("()=>Number(document.querySelector('#sk-foreground').dataset.gazeX)>.08",timeout=2500)
+        right=front.get_attribute('data-gaze-x')
+        assert left!=right and front.bounding_box()==box, (role,left,right,box,front.bounding_box())
+        page.screenshot(path=out/f'sk-foreground-gaze-{role}.png')
+        set_option('workspaceGaze',False)
+        page.mouse.move(12,head_y)
+        page.wait_for_function("()=>Math.abs(Number(document.querySelector('#sk-foreground').dataset.gazeX))<.03",timeout=2500)
+        set_option('workspaceGaze',True)
+    def check_caption(prefix):
+        caption=page.locator(f'[data-sk-room] > #sk-subtitle[data-voice^="{prefix}"]')
+        caption.wait_for(timeout=3000)
+        assert caption.locator('b').inner_text()==('普拉纳' if prefix.startswith('NP0035') else '阿罗娜')
+        assert caption.locator('span').inner_text().strip()
+        assert caption.evaluate("e=>getComputedStyle(e).backgroundColor")=='rgba(7, 27, 53, 0.72)'
+        return caption.get_attribute('data-voice')
     def check_stays(role,delay):
         check_foreground(role)
         front=page.locator('#sk-foreground').element_handle()
@@ -419,6 +863,49 @@ with sync_playwright() as p:
         assert page.locator('#sk-subtitle').count()==0
         check_foreground(role)
         check_side()
+    def head_point():
+        box=page.locator('#sk-foreground').bounding_box()
+        return box['x']+box['width']*.52,box['y']+box['height']*.16
+    def start_pat():
+        x,y=head_point()
+        page.mouse.move(x,y)
+        page.mouse.down()
+        page.wait_for_selector('#sk-foreground[data-animation=Pat_01_M]',timeout=1500)
+        return x,y
+    def check_pat(role):
+        check_foreground(role)
+        front=page.locator('#sk-foreground')
+        front.evaluate("""e=>{
+            window.actions=[]
+            const observer=new MutationObserver(()=>actions.push(e.dataset.animation))
+            observer.observe(e,{attributes:true,attributeFilter:['data-animation']})
+        }""")
+        x,y=start_pat()
+        for direction,dx in [('left',-20),('right',20)]:
+            page.mouse.move(x+dx,y,steps=4)
+            page.wait_for_timeout(220)
+            assert front.get_attribute('data-animation')=='Pat_01_M'
+            snap('pat-'+role+'-'+direction)
+        page.mouse.move(420,220)
+        page.mouse.up()
+        page.wait_for_selector('#sk-foreground[data-animation=Idle_01]',timeout=2000)
+        assert page.evaluate('actions')==['Pat_01_M','PatEnd_01_M','Idle_01']
+        assert page.locator('#sk-subtitle').count()==0
+        check_foreground(role)
+        page.mouse.move(x,y)
+        page.mouse.down()
+        page.mouse.move(x-12,y)
+        page.wait_for_selector('#sk-foreground[data-animation=Pat_01_M]',timeout=1500)
+        page.evaluate("window.dispatchEvent(new Event('blur'))")
+        page.mouse.up()
+        page.wait_for_selector('#sk-foreground[data-animation=Idle_01]',timeout=2000)
+        assert page.locator('#sk-subtitle').count()==0
+        page.mouse.click(*head_point())
+        check_caption('Arona_Work_Talk_' if role=='arona' else 'NP0035_Work_Talk_')
+        set_option('subtitleStyle','transparent')
+        assert page.locator('#sk-subtitle').evaluate("e=>getComputedStyle(e).backgroundColor")=='rgba(0, 0, 0, 0)'
+        set_option('subtitleStyle','semi')
+        assert page.locator('#sk-subtitle').evaluate("e=>getComputedStyle(e).backgroundColor")=='rgba(7, 27, 53, 0.72)'
     set_option('motion',False)
     def window_frame():
         return page.screenshot(clip={'x':280,'y':45,'width':72,'height':107})
@@ -441,12 +928,27 @@ with sync_playwright() as p:
     assert page.locator('#sk-scene').evaluate("e=>getComputedStyle(e).opacity")=='1'
     assert window_frame()==before, 'The window frame shifted while showing the character'
     check_side()
-    assert '普拉纳' in page.locator('#sk-subtitle').inner_text()
+    check_caption('NP0035_Work_In_')
     snap('night-touch')
     page.locator('.a_card textarea').fill('保持前景')
     page.mouse.click(460,320)
     page.evaluate("document.dispatchEvent(new Event('visibilitychange'))")
     check_stays('plana',7200)
+    check_foreground_gaze('plana')
+    check_pat('plana')
+    front=page.locator('#sk-foreground')
+    def click_front():
+        box=front.bounding_box()
+        page.mouse.click(box['x']+box['width']/2,box['y']+box['height']/2)
+    click_front()
+    first=check_caption('NP0035_Work_Talk_')
+    click_front()
+    page.wait_for_function('id=>document.querySelector("#sk-subtitle")?.dataset.voice!==id',arg=first,timeout=2000)
+    assert check_caption('NP0035_Work_Talk_')!=first
+    set_option('subtitles',False)
+    assert page.locator('#sk-subtitle').count()==0
+    set_option('subtitles',True)
+    check_caption('NP0035_Work_Talk_')
     assert page.locator('.a_card textarea').input_value()=='保持前景'
     page.locator('.a_card textarea').fill('')
     page.locator('.a_composerHero').evaluate("e=>e.style.width='470px'")
@@ -456,20 +958,27 @@ with sync_playwright() as p:
     set_option('motion',True)
     set_option('nightPose','01-11')
     check_pose('night','01-11','Idle_01 Idle_11')
-    assert page.locator('#sk-foreground,[data-sk-interaction],#sk-subtitle').count()==0
+    assert page.locator('#sk-foreground,[data-sk-interaction]').count()==0
+    check_caption('Arona_Work_PlanaSitPeek_In_1_1')
     page.mouse.click(585,213)
     assert page.locator('#sk-scene').get_attribute('data-action')=='Idle_11_Touch_M'
     page.wait_for_selector('#sk-foreground[data-role="arona"][data-ready]',timeout=6000)
     check_side()
-    assert '阿罗娜' in page.locator('#sk-subtitle').inner_text()
+    check_caption('Arona_')
     assert page.locator('#sk-still').get_attribute('data-room')=='2'
     assert page.locator('#sk-previous:visible').count()==0
     check_stays('arona',5500)
+    check_foreground_gaze('arona')
+    check_pat('arona')
+    click_front()
+    check_caption('Arona_Work_Talk_')
     page.mouse.click(420,220)
     assert page.locator('#sk-scene').get_attribute('data-action')=='Idle_01_Touch_M'
     check_foreground('plana')
-    assert page.locator('#sk-subtitle').inner_text()=='普拉纳'
+    check_caption('NP0035_Work_In_')
+    start_pat()
     page.keyboard.press('Escape')
+    page.mouse.up()
     page.wait_for_selector('#sk-foreground',state='detached',timeout=3000)
     assert page.locator('[data-sk-interaction],#sk-subtitle,#sk-scene[data-action]').count()==0
     check_pose('night','01-11','Idle_01 Idle_11')
@@ -478,6 +987,16 @@ with sync_playwright() as p:
     page.wait_for_selector('#sk-foreground[data-role="arona"][data-ready]',timeout=4000)
     assert page.locator('#sk-foreground').evaluate("e=>getComputedStyle(e).animationName")=='none'
     assert page.locator('#sk-scene[data-action]').count()==0
+    x,y=head_point()
+    page.mouse.move(x,y)
+    page.mouse.down()
+    page.mouse.move(x+10,y)
+    page.wait_for_timeout(280)
+    check_foreground('arona')
+    page.mouse.up()
+    assert not page.locator('#sk-subtitle[data-voice^=Arona_Work_Talk_]').count()
+    page.mouse.click(*head_point())
+    check_caption('Arona_Work_Talk_')
     page.keyboard.press('Escape')
     for pose,arona,plana in [('03',(608,196),(552,198)),('extra',(218,169),(302,158))]:
         set_option('nightPose',pose)
@@ -490,7 +1009,24 @@ with sync_playwright() as p:
         page.keyboard.press('Escape')
         assert page.locator('#sk-foreground,[data-sk-interaction],#sk-subtitle').count()==0
     page.emulate_media(reduced_motion='no-preference')
+    set_option('sky','day')
+    set_option('dayPose','03')
+    ready()
+    check_caption('Arona_Work_Watering_In_1')
+    page.wait_for_selector('#sk-previous',state='detached')
+    snap('day-voice')
+    set_option('sky','night')
+    set_option('nightPose','03')
+    ready()
+    check_caption('Arona_Work_PlanaWatchSky_In_1_1')
+    page.wait_for_selector('#sk-previous',state='detached')
+    snap('night-voice')
+    page.wait_for_selector('#sk-subtitle[data-voice="NP0035_Work_PlanaWatchSky_In_1_2"]',timeout=5500)
+    check_caption('NP0035_Work_PlanaWatchSky_In_1_2')
     set_option('voice',False)
+    assert page.locator('#sk-subtitle').count()==0
+    set_option('dayPose','00')
+    set_option('sky','auto')
     set_option('subtitles',False)
     page.keyboard.press('Alt+Shift+d')
     check_pose('day','00','Idle_00')
@@ -518,7 +1054,14 @@ with sync_playwright() as p:
     page.keyboard.press('Alt+Shift+b')
     assert page.locator('html').get_attribute('data-sk-sidebar')=='show'
     check_foreground('arona')
+    start_pat()
+    page.emulate_media(reduced_motion='reduce')
+    page.wait_for_selector('#sk-foreground[data-animation=Idle_01]',timeout=1500)
+    page.mouse.up()
+    page.emulate_media(reduced_motion='no-preference')
+    start_pat()
     set_option('home','static')
+    page.mouse.up()
     assert page.locator('#sk-foreground,[data-sk-interaction]').count()==0
     assert page.locator('#sk-still').get_attribute('data-scene')=='day00'
     assert page.locator('#sk-scene').count()==0
@@ -560,20 +1103,144 @@ with sync_playwright() as p:
     page.evaluate("document.querySelector('.a_root').dataset.phase='active'")
     page.wait_for_selector('#sk-scene',state='detached')
     assert page.locator('#sk-still').get_attribute('data-scene')==chosen
-    assert page.locator('#sk-water,#sk-clock').count()==1
+    assert page.locator('#sk-water,#sk-clock,#sk-subtitle').count()==0
     assert page.locator('#sk-still').count()==1
+    assert page.locator('[name=workspaceDuty]').input_value()=='arona'
+    assert not page.locator('[name=workspaceWater]').is_checked()
+    page.evaluate("""()=>{
+        const root=document.querySelector('.a_root')
+        root.style.cssText='margin-left:72px;width:1000px;position:relative'
+        root.querySelector('.a_composerHero').hidden=true
+        root.insertAdjacentHTML('beforeend','<div class="a_composerSeat" style="position:absolute;bottom:0;width:100%;z-index:9;display:flex;justify-content:center;padding-bottom:12px"><div class="a_composerStack" style="width:min(680px,94%)"><div class="a_card" style="height:106px;border-radius:14px;padding:12px;box-sizing:border-box"><div contenteditable="true">发送消息</div></div></div></div>')
+    }""")
+    duty=page.locator('#sk-duty')
+    def check_duty(role,above=False):
+        page.wait_for_selector(f'#sk-duty[data-role="{role}"][data-ready]')
+        page.wait_for_function("""above=>{
+            const d=document.querySelector('#sk-duty'),r=d.parentElement.getBoundingClientRect()
+            const b=d.getBoundingClientRect(),c=document.querySelector('.a_composerStack').getBoundingClientRect()
+            return b.left>=r.left&&b.right<r.right&&r.right-b.right<32&&b.top>r.top&&b.bottom<r.bottom&&
+                (above?b.bottom<c.top:b.left>c.right&&r.bottom-b.bottom<32)&&
+                document.elementFromPoint(b.left+b.width/2,b.bottom-20)===d
+        }""",arg=above,timeout=2800)
+        assert duty.count()==1 and duty.get_attribute('role')=='button'
+        assert duty.get_attribute('data-animation')=='Idle_01'
+    def duty_pat():
+        b=duty.bounding_box()
+        x,y=b['x']+b['width']*.52,b['y']+b['height']*.24
+        page.mouse.move(x,y)
+        page.mouse.down()
+        page.mouse.move(x+14,y,steps=3)
+        page.wait_for_selector('#sk-duty[data-animation=Pat_01_M]',timeout=1800)
+    check_duty('arona')
+    page.evaluate("""()=>{
+        window.voiceStarts=[]
+        const play=Audio.prototype.play
+        Audio.prototype.play=function(){
+            this.addEventListener('playing',()=>voiceStarts.push(this.src.startsWith('data:audio/ogg')), {once:true})
+            return play.call(this)
+        }
+    }""")
+    set_option('voice',True)
+    set_option('subtitles',True)
+    set_option('sceneVoice',False)
+    duty.click()
+    check_caption('Arona_Work_Talk_')
+    assert page.locator('#sk-subtitle').evaluate("e=>e.getBoundingClientRect().bottom<document.querySelector('#sk-duty').getBoundingClientRect().top")
+    snap('workspace-arona')
+    page.wait_for_function('voiceStarts[0]',timeout=8000)
+    duty_pat()
+    page.mouse.up()
+    page.wait_for_selector('#sk-duty[data-animation=Idle_01]',timeout=2500)
+    set_option('motion',False)
+    set_option('workspaceWater',True)
+    check_water()
+    set_option('workspaceDuty','plana')
+    check_duty('plana')
+    assert page.locator('#sk-subtitle').count()==0
+    duty.click()
+    check_caption('NP0035_Work_Talk_')
+    snap('workspace-plana')
+    page.wait_for_function('voiceStarts[1]',timeout=8000)
+    assert page.evaluate("JSON.parse(localStorage.getItem('shittim-v2')).workspaceDuty==='plana' && JSON.parse(localStorage.getItem('shittim-v2')).workspaceWater")
     set_option('workspace','dynamic')
     ready()
-    assert page.locator('#sk-clock').count()==0
+    check_water()
+    set_option('workspaceWater',False)
+    assert page.locator('#sk-water,#sk-clock,#sk-foreground').count()==0
+    set_option('workspaceWater',True)
+    check_water()
+    page.locator('.a_root').evaluate("e=>e.style.width='420px'")
+    check_duty('plana',True)
+    page.locator('.a_composerStack .a_card').evaluate("e=>e.style.height='184px'")
+    check_duty('plana',True)
+    snap('workspace-narrow')
+    duty_pat()
+    page.emulate_media(reduced_motion='reduce')
+    page.wait_for_selector('#sk-water',state='detached',timeout=5000)
+    page.wait_for_selector('#sk-duty[data-animation=Idle_01]',timeout=2000)
+    assert page.locator('[name=workspaceWater]').is_checked()
+    page.mouse.up()
+    duty.press('Enter')
+    check_caption('NP0035_Work_Talk_')
+    page.emulate_media(reduced_motion='no-preference')
+    page.wait_for_selector('#sk-water',timeout=2000)
+    duty_pat()
+    set_option('workspaceDuty','off')
+    page.mouse.up()
+    assert page.locator('#sk-duty,#sk-subtitle').count()==0
+    assert page.locator('#sk-water').count()==1
     set_option('workspace','native')
-    assert page.locator('#sk-still,#sk-water,#sk-scene').count()==0
-    page.evaluate("document.querySelector('.a_root').dataset.phase='hero'")
+    assert page.locator('#sk-still,#sk-water,#sk-scene,#sk-duty').count()==0
+    set_option('workspaceDuty','arona')
+    check_duty('arona',True)
+    set_option('enabled',False)
+    assert page.locator('#sk-duty,#sk-water,#sk-subtitle').count()==0
+    set_option('enabled',True)
+    check_duty('arona',True)
+    set_option('motion',True)
+    set_option('workspaceWater',False)
+    set_option('voice',False)
+    page.evaluate("""()=>{
+        const root=document.querySelector('.a_root')
+        root.querySelector('.a_composerSeat').remove()
+        root.querySelector('.a_composerHero').hidden=false
+        root.removeAttribute('style')
+        root.dataset.phase='hero'
+    }""")
+    assert page.locator('#sk-duty').count()==0
+    assert page.locator('#sk-water').count()==1
     ready()
     assert page.locator('#sk-still').get_attribute('data-scene')!=chosen
     set_option('nightPose','extra')
     page.evaluate("dispose();mount()")
     check_pose('night','extra','Idle_04')
     assert page.locator('#sk-start').count()==0
+    page.evaluate("document.querySelector('.a_root').dataset.phase='active';Math.random=()=>.1")
+    page.clock.set_fixed_time('2026-12-28T23:59:59')
+    set_option('workspaceDuty','daily')
+    set_option('workspaceGaze',False)
+    def check_daily(day,role):
+        page.wait_for_selector(f'#sk-duty[data-role={role}][data-ready]',timeout=6000)
+        saved=page.evaluate("JSON.parse(localStorage.getItem('shittim-v2'))")
+        assert (saved['workspaceDuty'],saved['workspaceDutyDate'],saved['workspaceDutyRole'])==('daily',day,role)
+        assert duty_select.locator('[data-sk-select-value]').inner_text()=='每日随机'
+        assert not below.is_checked()
+    check_daily('2026-12-28','arona')
+    page.evaluate('Math.random=()=>.9;dispose();mount()')
+    check_daily('2026-12-28','arona')
+    page.clock.set_fixed_time('2026-12-29T00:00:01')
+    check_daily('2026-12-29','plana')
+    page.evaluate('Math.random=()=>.1;dispose();mount()')
+    check_daily('2026-12-29','plana')
+    set_option('workspaceDuty','arona')
+    page.wait_for_selector('#sk-duty[data-role=arona][data-ready]')
+    set_option('workspaceDuty','daily')
+    check_daily('2026-12-29','plana')
+    set_option('workspaceGaze',True)
+    page.evaluate("Math.random=window.originalRandom;document.querySelector('.a_root').dataset.phase='hero'")
+    check_pose('night','extra','Idle_04')
+    assert duty.count()==0
     page.evaluate("Object.defineProperty(document,'hidden',{value:true,configurable:true});document.dispatchEvent(new Event('visibilitychange'));delete document.hidden;document.dispatchEvent(new Event('visibilitychange'))")
     assert page.locator('#sk-start').count()==0
     page.keyboard.press('Alt+Shift+s')
