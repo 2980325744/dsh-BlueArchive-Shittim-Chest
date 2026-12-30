@@ -1,4 +1,4 @@
-# 碧蓝档案·什亭之匣 0.6.0
+# 碧蓝档案·什亭之匣 0.6.1
 
 Blue Archive · Shittim Chest 为 DeepSeek Harness（DSH）带来随昼夜变化的教室背景。点击阿罗娜（Arona）或普拉纳（Plana），她会来到输入框旁，播放登场动作和日语语音。
 
@@ -28,6 +28,8 @@ Blue Archive · Shittim Chest 为 DeepSeek Harness（DSH）带来随昼夜变化
 ## 安装与卸载
 
 适用于 Windows 版 DSH `0.4.0-rc.1`。
+
+npm 包名现为 [dsh-bluearchive-shittim-chest](https://www.npmjs.com/package/dsh-bluearchive-shittim-chest)。如果安装过旧包 `dsh-shittim-local`，请先在 DSH 的 **插件 → 我的 → 已安装** 中卸载旧版，再安装新版，以免两个副本同时加载。
 
 ### 从「发现」安装和更新
 

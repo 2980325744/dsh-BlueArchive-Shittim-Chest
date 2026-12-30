@@ -16,10 +16,14 @@ def check_discovery_metadata():
     manifest=json.loads((package/'package.json').read_text(encoding='utf8'))
     published=json.loads((base/'package.json').read_text(encoding='utf8'))
     lock=json.loads((base/'package-lock.json').read_text(encoding='utf8'))
+    package_name='dsh-bluearchive-shittim-chest'
+    assert published['name']==package_name
+    assert lock['name']==lock['packages']['']['name']==package_name
+    assert published['version']=='0.6.1'
     assert manifest['version']==published['version']==lock['version']==lock['packages']['']['version']
     expected_keywords={'dsh-plugin','deepseek-harness','碧蓝档案','Blue Archive','BlueArchive','什亭之匣','Shittim Chest','阿罗娜','Arona','普拉纳','Plana','主题','动态壁纸','昼夜切换','theme'}
     assert expected_keywords.issubset(set(manifest.get('keywords',[]))), 'Plugin search keywords are incomplete'
-    assert manifest['name']=='dsh-shittim-local'
+    assert manifest['name']==package_name
     assert all(word in manifest['description'] for word in ('碧蓝档案','DeepSeek Harness','阿罗娜','普拉纳'))
     for lang,title,names in (
         ('zh','碧蓝档案·什亭之匣',('阿罗娜','普拉纳')),
@@ -31,10 +35,16 @@ def check_discovery_metadata():
     readme=(base/'readme.md').read_text(encoding='utf8')
     assert readme.splitlines()[0]==f"# 碧蓝档案·什亭之匣 {manifest['version']}"
     assert all(word in readme for word in ('Blue Archive','Shittim Chest','Arona','Plana'))
+    assert package_name in readme and 'dsh-shittim-local' in readme
+    assert (package/'README.md').read_text(encoding='utf8')==readme
+    assert f'id: {package_name}' in (package/'cordis.patch.yml').read_text(encoding='utf8')
+    assert f'name: {package_name}' in (package/'cordis.patch.yml').read_text(encoding='utf8')
+    assert f'load({{id:"{package_name}"' in (package/'client.js').read_text(encoding='utf8')
     index=json.loads((base/'index.json').read_text(encoding='utf8'))
     assert index['format']==1
     entry,=index['plugins']
     assert entry['name']==manifest['name']
+    assert [v['version'] for v in entry['versions']]==[manifest['version']]
     repo=manifest['repository']['url'].removesuffix('.git')
     assert entry['repository']['url']==repo
     assert repo.replace('github.com','raw.githubusercontent.com')+'/main/index.json' in readme

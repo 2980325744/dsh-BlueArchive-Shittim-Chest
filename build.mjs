@@ -71,12 +71,13 @@ const keywords=[
  '阿罗娜','Arona','普拉纳','Plana','DSH主题','主题','动态壁纸','教室背景','昼夜切换','theme','wallpaper'
 ]
 write(join(out,'package.json'),JSON.stringify({
- name:'dsh-shittim-local',version,description,keywords,icon:'./icon.svg',type:'module',main:'index.js',
+ name:'dsh-bluearchive-shittim-chest',version,description,keywords,icon:'./icon.svg',type:'module',main:'index.js',
  exports:{'.':'./index.js','./client':'./client.js','./icon':'./icon.svg','./locale/*.json':'./locale/*.json'},
  repository:{type:'git',url:repository+'.git'},homepage:repository+'#readme',bugs:{url:repository+'/issues'},license:'MITNC-1.0',
  engines:{dsh:'0.4.0-rc.1'},
  dsh:{manifestVersion:1,bundle:{patch:'./cordis.patch.yml'},client:{platform:'web',inject:['@deepseek-ai/dsh-client-ui-slots']}}
 },null,2))
+write(join(out,'README.md'),read(join(root,'readme.md'),'utf8'))
 mkdirSync(join(out,'locale'),{recursive:true})
 const previews=JSON.parse(read(join(root,'screenshots.json'),'utf8'))
 mkdirSync(join(out,'src','preview'),{recursive:true})
@@ -95,7 +96,7 @@ for(const [lang,title,summary] of [
  write(join(out,detail),overview)
 }
 write(join(out,'icon.svg'),read(join(source,'icon.svg')))
-write(join(out,'cordis.patch.yml'),'- insert:\n    - id: shittim-local\n      name: dsh-shittim-local\n')
+write(join(out,'cordis.patch.yml'),'- insert:\n    - id: dsh-bluearchive-shittim-chest\n      name: dsh-bluearchive-shittim-chest\n')
 const wallpaper=process.env.SHITTIM_WALLPAPER||'D:/AnimeLogon/Library/wallpapers/babef41b6293319d'
 const pathFor=name=>join(wallpaper,'assets',name)
 const webp=async(file,width)=>'data:image/webp;base64,'+(await sharp(file).resize({width,withoutEnlargement:true}).webp({quality:92,alphaQuality:100}).toBuffer()).toString('base64')
@@ -167,6 +168,6 @@ const pictures={
 }
 write(join(out,'SPINE-LICENSE.txt'),read(join(root,'node_modules/@esotericsoftware/spine-webgl/LICENSE')))
 write(join(out,'CURSORS-LICENSE.txt'),read(join(cursorDir,'LICENSE'),'utf8'))
-write(join(out,'client.js'),'window.__ModuleLoader__.load({id:"dsh-shittim-local",factory:(require)=>{'+runtime.outputFiles[0].text+runtimeSource+'\nreturn {inject:["slots"],apply(ctx){ctx.effect(()=>mount(ctx,require("react"),'+[css,pictures,models,voices].map(v=>JSON.stringify(v)).join(',')+'))}}}})')
+write(join(out,'client.js'),'window.__ModuleLoader__.load({id:"dsh-bluearchive-shittim-chest",factory:(require)=>{'+runtime.outputFiles[0].text+runtimeSource+'\nreturn {inject:["slots"],apply(ctx){ctx.effect(()=>mount(ctx,require("react"),'+[css,pictures,models,voices].map(v=>JSON.stringify(v)).join(',')+'))}}}})')
 
 
