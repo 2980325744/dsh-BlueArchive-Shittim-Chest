@@ -19,7 +19,7 @@ def check_discovery_metadata():
     package_name='dsh-bluearchive-shittim-chest'
     assert published['name']==package_name
     assert lock['name']==lock['packages']['']['name']==package_name
-    assert published['version']=='0.6.1'
+    assert published['version']=='0.6.2'
     assert manifest['version']==published['version']==lock['version']==lock['packages']['']['version']
     expected_keywords={'dsh-plugin','deepseek-harness','碧蓝档案','Blue Archive','BlueArchive','什亭之匣','Shittim Chest','阿罗娜','Arona','普拉纳','Plana','主题','动态壁纸','昼夜切换','theme'}
     assert expected_keywords.issubset(set(manifest.get('keywords',[]))), 'Plugin search keywords are incomplete'
@@ -40,12 +40,14 @@ def check_discovery_metadata():
     assert f'id: {package_name}' in (package/'cordis.patch.yml').read_text(encoding='utf8')
     assert f'name: {package_name}' in (package/'cordis.patch.yml').read_text(encoding='utf8')
     assert f'load({{id:"{package_name}"' in (package/'client.js').read_text(encoding='utf8')
+    assert f"key:'{package_name}'" in (package/'client.js').read_text(encoding='utf8')
+    assert f"key:'{package_name}'" in (base/'client.js').read_text(encoding='utf8')
     index=json.loads((base/'index.json').read_text(encoding='utf8'))
     assert index['format']==1
     entry,=index['plugins']
     assert entry['name']==manifest['name']
     assert [v['version'] for v in entry['versions']]==[manifest['version']]
-    repo=manifest['repository']['url'].removesuffix('.git')
+    repo=manifest['repository']['url'].removeprefix('git+').removesuffix('.git')
     assert entry['repository']['url']==repo
     assert repo.replace('github.com','raw.githubusercontent.com')+'/main/index.json' in readme
     versions=entry['versions']

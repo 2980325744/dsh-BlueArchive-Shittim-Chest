@@ -2070,7 +2070,7 @@ function mount(ctx,React,css,images,models,voices){
   },[])
   return React.createElement('div',{className:'sk-integrated',ref})
  }
- ctx.slots.inject('plugins.bundle.config',()=>ctx.slots.register({name:'plugins.bundle.config',key:'dsh-shittim-local'},Settings))
+ ctx.slots.inject('plugins.bundle.config',()=>ctx.slots.register({name:'plugins.bundle.config',key:'dsh-bluearchive-shittim-chest'},Settings))
  function shortcut(e){
   if(document.getElementById('sk-expressions')){
    if(e.key==='Escape'&&!e.isComposing){

@@ -73,11 +73,12 @@ const keywords=[
 write(join(out,'package.json'),JSON.stringify({
  name:'dsh-bluearchive-shittim-chest',version,description,keywords,icon:'./icon.svg',type:'module',main:'index.js',
  exports:{'.':'./index.js','./client':'./client.js','./icon':'./icon.svg','./locale/*.json':'./locale/*.json'},
- repository:{type:'git',url:repository+'.git'},homepage:repository+'#readme',bugs:{url:repository+'/issues'},license:'MITNC-1.0',
+ repository:{type:'git',url:'git+'+repository+'.git'},homepage:repository+'#readme',bugs:{url:repository+'/issues'},license:'MITNC-1.0',
  engines:{dsh:'0.4.0-rc.1'},
  dsh:{manifestVersion:1,bundle:{patch:'./cordis.patch.yml'},client:{platform:'web',inject:['@deepseek-ai/dsh-client-ui-slots']}}
 },null,2))
 write(join(out,'README.md'),read(join(root,'readme.md'),'utf8'))
+write(join(out,'LICENSE'),read(join(root,'LICENSE'),'utf8'))
 mkdirSync(join(out,'locale'),{recursive:true})
 const previews=JSON.parse(read(join(root,'screenshots.json'),'utf8'))
 mkdirSync(join(out,'src','preview'),{recursive:true})
