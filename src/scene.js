@@ -1,4 +1,4 @@
-function classroom(models,voice){
+function classroom(models,voice,settings={},savePosition=()=>{}){
  const reduced=matchMedia('(prefers-reduced-motion: reduce)')
  const triangles=new Image()
  triangles.src=models.triangle
@@ -19,7 +19,40 @@ function classroom(models,voice){
    return points
   }
  }
- function placeCharacter(host,front){
+ function layoutBox(view,room,card,x,y,w,h){
+  const {canvas}=view
+  const left=Math.max(0,room.left)+4,top=Math.max(0,room.top)+4
+  const right=Math.min(innerWidth,room.right)-w-4,bottom=Math.min(innerHeight,room.bottom)-h-4
+  const saved=settings[view.positionKey]
+  if(view.drag){
+   x=view.drag.x
+   y=view.drag.y
+  }else if(saved){
+   x=left+(right-left)*saved.x
+   y=top+(bottom-top)*saved.y
+  }
+  x=Math.max(left,Math.min(right,x))
+  y=Math.max(top,Math.min(bottom,y))
+  if(!view.drag&&saved&&card?.width&&card.height&&x<card.right+6&&x+w>card.left-6&&y<card.bottom+6&&y+h>card.top-6){
+   const choices=[[card.left-w-8,y],[card.right+8,y],[x,card.top-h-8],[x,card.bottom+8]]
+   let nearest=Infinity,best
+   for(const [cx,cy] of choices){
+    if(cx<left||cx>right||cy<top||cy>bottom)continue
+    const distance=Math.hypot(cx-x,cy-y)
+    if(distance<nearest){
+     nearest=distance
+     best=[cx,cy]
+    }
+   }
+   if(best)[x,y]=best
+  }
+  view.box={x,y,left,top,right,bottom}
+  canvas.style.width=w+'px'
+  canvas.style.height=h+'px'
+  return view.box
+ }
+ function placeCharacter(host,view){
+  const front=view.canvas
   const room=host.getBoundingClientRect()
   const card=host.querySelector('[class*="_composerHero"] [class*="_card"],[class*="_composerStack"] [class*="_card"]')?.getBoundingClientRect()
   const right=Math.min(innerWidth,room.right),bottom=Math.min(innerHeight,room.bottom)
@@ -38,11 +71,11 @@ function classroom(models,voice){
   if(w<1||h<1){front.hidden=true;return}
   front.hidden=false
   y=Math.max(top+h/2,Math.min(y,bottom-h/2))
-  const style=front.style
-  style.left=Math.round(x)+'px'
-  style.top=Math.round(y)+'px'
-  style.width=Math.floor(w)+'px'
-  style.height=Math.floor(h)+'px'
+  w=Math.floor(w)
+  h=Math.floor(h)
+  const box=layoutBox(view,room,card,x-w/2,y-h/2,w,h)
+  front.style.left=Math.round(box.x+w/2)+'px'
+  front.style.top=Math.round(box.y+h/2)+'px'
  }
  function closeForeground(item){
   const front=item.front
@@ -107,12 +140,90 @@ function classroom(models,voice){
   })
  }
  function patAnimation(front,name){
-  for(const [i,suffix] of ['_M','_A'].entries()){
-   const track=front.state.setAnimation(i+1,name+suffix,false)
+  const tracks=front.pat.originalFace?['_M','_A']:['_M']
+  for(const [i,suffix] of tracks.entries()){
+   let animation=front.skeleton.data.findAnimation(name+suffix)
+   if(!front.pat.originalFace){
+    // 原版摸头会强制换眉毛和闭眼，启用独立表情时只保留触摸动作。
+    const motion=animation.timelines.filter(t=>t.boneIndex===front.touchPoint.data.index)
+    animation=new spine.Animation(animation.name,motion,animation.duration)
+   }
+   const track=front.state.setAnimationWith(i+1,animation,false)
    if(name==='PatEnd_01')front.state.addEmptyAnimation(i+1,.12,track.animation.duration)
   }
   front.canvas.dataset.animation=name+'_M'
   front.resize?.()
+ }
+ function holdBody(view,down){
+  const {pointerId,clientX,clientY}=down
+  const {canvas}=view,root=document.documentElement
+  const controller=new AbortController(),{signal}=controller
+  const anchor=canvas.getBoundingClientRect()
+  let moved=false
+  function begin(){
+   if(moved||view.closed||canvas.hidden||!canvas.isConnected)return
+   view.drag={x:anchor.x,y:anchor.y}
+   canvas.dataset.dragging='true'
+   root.dataset.skDragging='true'
+   view.reactions?.startDrag()
+  }
+  function move(e){
+   if(e.pointerId!==pointerId)return
+   const dx=e.clientX-clientX,dy=e.clientY-clientY
+   if(Math.hypot(dx,dy)>=5)moved=true
+   if(!view.drag){
+    if(Math.hypot(dx,dy)>8)clearTimeout(timer)
+    return
+   }
+   view.drag={x:anchor.x+dx,y:anchor.y+dy}
+   view.layout()
+  }
+  function release(e){
+   if(e?.pointerId!=null&&e.pointerId!==pointerId)return
+   clearTimeout(timer)
+   controller.abort()
+   view.release=null
+   if(canvas.hasPointerCapture(pointerId))canvas.releasePointerCapture(pointerId)
+   if(view.drag){
+    delete root.dataset.skDragging
+    delete canvas.dataset.dragging
+    view.drag=null
+    view.reactions?.endDrag()
+    if(e?.type==='pointerup'&&moved&&view.box){
+     const {x,y,left,top,right,bottom}=view.box
+     savePosition(view.positionKey,{x:(x-left)/Math.max(1,right-left),y:(y-top)/Math.max(1,bottom-top)})
+    }
+    if(!view.closed)view.layout()
+   }else if(e?.type==='pointerup'&&!moved&&Math.hypot(e.clientX-clientX,e.clientY-clientY)<5){
+    reply(view,true)
+   }
+  }
+  down.preventDefault()
+  canvas.setPointerCapture(pointerId)
+  const timer=setTimeout(begin,350)
+  view.release=release
+  canvas.addEventListener('pointermove',move,{signal})
+  for(const type of ['pointerup','pointercancel','lostpointercapture'])canvas.addEventListener(type,release,{signal})
+  window.addEventListener('blur',release,{signal})
+  document.addEventListener('visibilitychange',release,{signal})
+  document.addEventListener('keydown',e=>{
+   if(e.key!=='Escape')return
+   e.preventDefault()
+   e.stopPropagation()
+   release()
+  },{signal,capture:true})
+ }
+ function reply(view,body=false){
+  if(view.reactions?.tap(body)!==false)voice.reply(view.role)
+ }
+ function pressCharacter(view,e){
+  if(!view.canvas.dataset.ready||view.canvas.hidden||view.release)return false
+  if(hitsForeground(view,e,view.head)){
+   holdHead(view,e)
+  }else if(hitsForeground(view,e,view.body)){
+   holdBody(view,e)
+  }else return false
+  return true
  }
  function holdHead(front,down){
   const {canvas}=front
@@ -123,7 +234,8 @@ function classroom(models,voice){
   function begin(){
    if(active||reduced.matches)return
    active=true
-   front.pat={offset:front.pat?.offset||0,target:0}
+   front.pat={offset:front.pat?.offset||0,target:0,originalFace:settings.expressionMode==='off'}
+   front.reactions.startPat()
    patAnimation(front,'Pat_01')
   }
   function move(e){
@@ -139,15 +251,16 @@ function classroom(models,voice){
    front.release=null
    if(canvas.hasPointerCapture(pointerId))canvas.releasePointerCapture(pointerId)
    if(active){
+    front.reactions.endPat()
     front.pat.target=0
     if(!reduced.matches)patAnimation(front,'PatEnd_01')
    }else if(e?.type==='pointerup'&&Math.hypot(e.clientX-clientX,e.clientY-clientY)<5){
-    voice.reply(front.role)
+    reply(front)
    }
   }
   down.preventDefault()
   canvas.setPointerCapture(pointerId)
-  const timer=setTimeout(begin,160)
+  const timer=reduced.matches?null:setTimeout(begin,160)
   front.release=release
   canvas.addEventListener('pointermove',move,{signal})
   for(const type of ['pointerup','pointercancel','lostpointercapture'])canvas.addEventListener(type,release,{signal})
@@ -156,6 +269,7 @@ function classroom(models,voice){
  }
  function disposeView(view){
   view.closed=true
+  view.controls?.abort()
   view.canvas.remove()
   view.fxTexture?.dispose()
   view.atlas?.dispose()
@@ -205,11 +319,14 @@ function classroom(models,voice){
   const target=reduced.matches?null:voice.mouth(view.role)
   if(target==null){mouth.level=0;return}
   mouth.level+=(target-mouth.level)*(1-Math.exp(-36*dt))
-  if(mouth.level<.08)return
   const {slot}=mouth,bone=slot.bone
+  const quiet=mouth.level<.08
+  const shape=quiet?mouth.closed[slot.attachment?.name]:mouth.shapes[slot.attachment?.name]||mouth.open
+  if(!shape)return
   mouth.base={attachment:slot.attachment,scaleX:bone.scaleX,scaleY:bone.scaleY}
-  slot.setAttachment(mouth.open)
-  bone.scaleX*=.25+.75*mouth.level
+  slot.setAttachment(shape)
+  if(!quiet)bone.scaleX*=.25+.75*mouth.level
+  if(Math.abs(bone.scaleY)>1.2)bone.scaleY=bone.data.scaleY
  }
  function prepareGaze({skeleton,offset,size}){
   const head=skeleton.findBone('Head_Rot')
@@ -261,6 +378,7 @@ function classroom(models,voice){
  }
  function updatePose(view,dt){
   resetMouth(view)
+  view.reactions?.update()
   const {state,skeleton,gaze}=view
   state.update(dt)
   state.apply(skeleton)
@@ -362,8 +480,22 @@ function classroom(models,voice){
   state.setAnimation(0,'Idle_01',true)
   const mouthSlot=skeleton.findSlot(role==='arona'?'Mouse_01':'Mouth_01')
   const open=mouthSlot&&skeleton.getAttachment(mouthSlot.data.index,role==='arona'?'Mouse_02':'Mouth_04')
-  if(open)front.mouth={slot:mouthSlot,open,level:0}
+  if(open){
+   const shapes={},closed={}
+   const talk=role==='arona'?{6:4,7:5,8:5,10:4}:{3:12,9:4,11:8}
+   const quiet=role==='arona'?{2:1,3:6,4:6,5:6,9:1,11:7,12:1,13:1}:{4:1,8:9,12:3}
+   const name=i=>(role==='arona'?'Mouse_':'Mouth_')+String(i).padStart(2,'0')
+   const shape=i=>skeleton.getAttachment(mouthSlot.data.index,name(i))
+   for(const [rest,id] of Object.entries(talk))shapes[name(rest)]=shape(id)
+   for(const [rest,id] of Object.entries(quiet)){
+    shapes[name(rest)]=shape(rest)
+    closed[name(rest)]=shape(id)
+   }
+   front.mouth={slot:mouthSlot,open,shapes,closed,level:0}
+  }
+  front.reactions=characterReactions(front,settings,reduced,hitsForeground)
   front.head=['Head_01','B_Head'].map(name=>skeleton.findSlot(name)).filter(Boolean)
+  front.body=skeleton.slots.filter(slot=>/Torso|Arm|Hand|Coat|Skirt|Thigh|Leg|Finger|Thumb|Weapon|Neck/.test(slot.data.name))
   front.touchPoint=skeleton.findBone('Touch_Point_Key')
   updatePose(front,0)
   front.gaze=prepareGaze(front)
@@ -385,7 +517,7 @@ function classroom(models,voice){
   return true
  }
  function animateCharacter(front,dt){
-  if(reduced.matches&&(front.release||front.pat)){
+  if(reduced.matches&&front.pat){
    front.release?.()
    front.state.clearTrack(1)
    front.state.clearTrack(2)
@@ -401,7 +533,7 @@ function classroom(models,voice){
    delete item.canvas.dataset.action
    document.body.append(canvas)
   }
-  placeCharacter(item.host,canvas)
+  front.layout()
   if(!sizeCharacter(front))return
   const progress=Math.min(1,front.elapsed-front.duration)
   const rise=smooth(progress/.7)
@@ -437,25 +569,25 @@ function classroom(models,voice){
    if(stack)item.observer.observe(stack)
   }
   const box=card?.getBoundingClientRect()
-  let h=Math.min(320,height*.36,width*.4),lift=inset,caption=0
-  if(box?.width&&box.height&&box.top<bottom&&box.bottom>bottom-h-inset){
-   const gap=right-inset-box.right-10
-   if(gap<320)caption=bottom-Math.min(box.top,stack?.getBoundingClientRect().top??box.top)+10
-   if(gap>=84)h=Math.min(h,gap/.55)
-   else{
-    lift=caption
-    h=Math.min(h,156,height-lift-80)
-   }
-  }
+  const scale=(settings.workspaceDutySize??100)/100
+  const gap=box?.width&&box.height&&box.top<bottom?right-inset-box.right-10:Infinity
+  const base=Math.min(320,height*.36,width*.4,gap<84?156:gap/.55)
+  let h=Math.min(Math.max(64,base*scale),height-inset*2,(width-inset*2)/.55)
+  const caption=gap<Math.max(320,h*.55)?bottom-Math.min(box.top,stack?.getBoundingClientRect().top??box.top)+10:0
+  const lift=gap<h*.55&&box.bottom>bottom-h-inset?caption:inset
+  if(lift>inset)h=Math.min(h,height-lift-16)
   canvas.hidden=h<64
   if(canvas.hidden)return
-  const x=Math.round(room.right-right+inset),y=Math.round(room.bottom-bottom+lift)
+  const w=Math.floor(h*.55)
+  h=Math.floor(h)
+  const pos=layoutBox(item,room,box,right-inset-w,bottom-lift-h,w,h)
+  const x=Math.round(room.right-pos.x-w),y=Math.round(room.bottom-pos.y-h)
   canvas.style.right=x+'px'
   canvas.style.bottom=y+'px'
-  canvas.style.width=Math.floor(h*.55)+'px'
-  canvas.style.height=Math.floor(h)+'px'
-  host.style.setProperty('--sk-duty-right',x+'px')
-  host.style.setProperty('--sk-caption-bottom',Math.ceil(Math.max(y+h+6,room.bottom-bottom+caption))+'px')
+  host.style.setProperty('--sk-duty-right',Math.max(8,Math.min(x,room.width-328))+'px')
+  const below=pos.y<Math.max(0,room.top)+92
+  host.style.setProperty('--sk-caption-top',below?Math.ceil(pos.y+h-room.top+6)+'px':'auto')
+  host.style.setProperty('--sk-caption-bottom',below?'auto':Math.ceil(Math.max(y+h+6,room.bottom-bottom+caption))+'px')
  }
  function disposeDuty(){
   if(!duty)return
@@ -466,6 +598,7 @@ function classroom(models,voice){
   old.controls.abort()
   cancelAnimationFrame(old.frame)
   old.host.style.removeProperty('--sk-duty-right')
+  old.host.style.removeProperty('--sk-caption-top')
   old.host.style.removeProperty('--sk-caption-bottom')
   disposeView(old)
   voice.setDuty(null)
@@ -475,26 +608,19 @@ function classroom(models,voice){
   canvas.id='sk-duty'
   canvas.tabIndex=0
   canvas.setAttribute('role','button')
-  canvas.setAttribute('aria-label',(role==='plana'?'普拉纳':'阿罗娜')+'值日生。点击听应答，按住头部左右拖动可以摸头。')
+  canvas.setAttribute('aria-label',(role==='plana'?'普拉纳':'阿罗娜')+'值日生。点击听应答，按住头部摸头，长按身体拖动。')
+  item.positionKey='dutyPosition'
+  item.layout=()=>placeDuty(item)
   await prepareCharacter(item)
   if(item.closed)return
   host.append(canvas)
   voice.setDuty(item)
   canvas.dataset.animation='Idle_01'
-  let tap,last=0
+  let last=0
   canvas.addEventListener('pointerdown',e=>{
    if(!e.isPrimary||e.button!==0||item.release)return
-   tap=null
-   if(!reduced.matches&&hitsForeground(item,e,item.head))holdHead(item,e)
-   else if(hitsForeground(item,e))tap={id:e.pointerId,x:e.clientX,y:e.clientY}
+   pressCharacter(item,e)
   })
-  canvas.addEventListener('pointerup',e=>{
-   if(e.pointerId!==tap?.id)return
-   const distance=Math.hypot(e.clientX-tap.x,e.clientY-tap.y)
-   tap=null
-   if(distance<5)voice.reply(role)
-  })
-  canvas.addEventListener('pointercancel',()=>{tap=null})
   function aim(e){
    if(!item.mouseFollow||reduced.matches||!item.gaze||e.pointerType==='touch'||canvas.hidden)return
    item.pointer={x:e.clientX,y:e.clientY}
@@ -511,7 +637,7 @@ function classroom(models,voice){
    if(e.key!=='Enter'&&e.key!==' ')return
    e.preventDefault()
    e.stopPropagation()
-   if(!e.repeat)voice.reply(role)
+   if(!e.repeat)reply(item)
   })
   function draw(now){
    item.frame=null
@@ -531,8 +657,11 @@ function classroom(models,voice){
   }
   function resize(force=true){
    if(item.closed)return
-   placeDuty(item)
-   if(!force&&item.paused===reduced.matches&&item.width===canvas.clientWidth&&item.height===canvas.clientHeight)return
+   item.layout()
+   const fixed=settings[expressionKeys[role]]
+   if(!force&&item.mode===settings.expressionMode&&item.fixed===fixed&&item.paused===reduced.matches&&item.width===canvas.clientWidth&&item.height===canvas.clientHeight)return
+   item.mode=settings.expressionMode
+   item.fixed=fixed
    item.width=canvas.clientWidth
    item.height=canvas.clientHeight
    cancelAnimationFrame(item.frame)
@@ -590,10 +719,7 @@ function classroom(models,voice){
    if(e.target.closest(controls)||!canvas.dataset.ready)return
    const front=item.front
    if(front&&!front.canvas.dataset.ready)return
-   if(front&&!reduced.matches&&hitsForeground(front,e,front.head)){
-    holdHead(front,e)
-    return
-   }
+   if(front&&pressCharacter(front,e))return
    tap={id:e.pointerId,x:e.clientX,y:e.clientY}
   }
   function touch(e){
@@ -602,7 +728,7 @@ function classroom(models,voice){
    tap=null
    if(distance>=5||e.target.closest(controls))return
    if(item.front&&hitsForeground(item.front,e)){
-    voice.reply(item.front.role)
+    reply(item.front)
     return
    }
    const r=canvas.getBoundingClientRect()
@@ -617,7 +743,9 @@ function classroom(models,voice){
     const action=touchAnimation(skeleton,sky,idle,suffix,role)
     return state.setAnimationWith(idles.length+i,action,false)
    })
-   const front=item.front={canvas:document.createElement('canvas'),role,tracks,elapsed:0}
+   const front=item.front={canvas:document.createElement('canvas'),role,tracks,elapsed:0,controls:new AbortController()}
+   front.positionKey='foregroundPosition'
+   front.layout=()=>placeCharacter(host,front)
    front.mouseFollow=item.mouseFollow
    front.pointer=item.pointer
    front.canvas.id='sk-foreground'
@@ -627,6 +755,7 @@ function classroom(models,voice){
    for(const track of tracks)track.timeScale=0
    front.keydown=event=>{
     if(event.key!=='Escape'||event.defaultPrevented||event.isComposing||event.target.closest?.('dialog[open],[role=dialog],.sk-integrated'))return
+    if(front.drag)return
     event.preventDefault()
     event.stopPropagation()
     closeForeground(item)
@@ -694,7 +823,87 @@ function classroom(models,voice){
   dispose(previous)
   previous=null
  }
- return function sync(host,sky,pose,showClock,showDate,dutyRole='off',mouseFollow=false){
+ function preview(canvas,role,cache,onImage,onError){
+  const view={canvas,role,controls:new AbortController()}
+  const {signal}=view.controls
+  const pending=expressionCatalog[role].map(([id])=>id).filter(id=>!cache.has(id))
+  const tile=document.createElement('canvas')
+  tile.width=tile.height=176
+  const copy=tile.getContext('2d')
+  let sample,selected,last=0,ready=false
+  canvas.dataset.role=role
+  const center=role==='arona'?40:0
+  function thumbnail(id){
+   const {renderer,context}=view
+   sample.setToSetupPose()
+   for(const name of ['Idle_01',id]){
+    sample.data.findAnimation(name).apply(sample,0,.6,true,null,1,spine.MixBlend.replace,spine.MixDirection.mixIn)
+   }
+   sample.updateWorldTransform(spine.Physics.reset)
+   context.gl.viewport(0,0,tile.width,tile.height)
+   render({renderer,context,skeleton:sample})
+   copy.clearRect(0,0,tile.width,tile.height)
+   copy.drawImage(canvas,0,canvas.height-tile.height,tile.width,tile.height,0,0,tile.width,tile.height)
+   cache.set(id,tile.toDataURL('image/webp',.9))
+   onImage(id)
+  }
+  function refresh(){
+   cancelAnimationFrame(view.frame)
+   last=0
+   if(ready&&!view.closed&&!document.hidden)view.frame=requestAnimationFrame(draw)
+  }
+  function draw(now){
+   if(view.closed||document.hidden)return
+   try{
+    const {renderer:{camera},state,context:{gl}}=view
+    if(gl.isContextLost())throw new Error('WebGL context lost')
+    if(!last||pending.length||now-last>=32){
+     if(!last){
+      const scale=Math.max(2,176/Math.max(1,Math.min(canvas.clientWidth,canvas.clientHeight)))
+      canvas.width=Math.max(176,Math.round(canvas.clientWidth*scale))
+      canvas.height=Math.max(176,Math.round(canvas.clientHeight*scale))
+     }
+     if(pending.length){
+      camera.setViewport(800,800)
+      camera.position.set(center,985,0)
+      for(let i=0;i<2&&pending.length;i++)thumbnail(pending.shift())
+     }
+     const factor=Math.min(canvas.width/740,canvas.height/800)
+     camera.setViewport(canvas.width/factor,canvas.height/factor)
+     camera.position.set(center,1390-camera.viewportHeight/2,0)
+     gl.viewport(0,0,canvas.width,canvas.height)
+     if(selected!==canvas.dataset.expression){
+      state.clearTrack(3)
+      view.skeleton.setToSetupPose()
+      state.setAnimation(3,selected,true).trackTime=.6
+      canvas.dataset.expression=selected
+     }
+     updatePose(view,reduced.matches||!last?0:Math.min(.08,(now-last)/1000))
+     render(view)
+     if(!canvas.dataset.ready)canvas.dataset.ready='true'
+     last=now
+    }
+    if(pending.length||!reduced.matches)view.frame=requestAnimationFrame(draw)
+   }catch(error){onError(error)}
+  }
+  loadView(view,models[role]).then(()=>{
+   if(view.closed)return
+   const {skeleton,state}=view
+   sample=new spine.Skeleton(skeleton.data)
+   state.setAnimation(0,'Idle_01',true).trackTime=.6
+   ready=true
+   refresh()
+  }).catch(error=>{if(!view.closed)onError(error)})
+  document.addEventListener('visibilitychange',refresh,{signal})
+  reduced.addEventListener('change',refresh,{signal})
+  const observer=new ResizeObserver(refresh)
+  observer.observe(canvas)
+  return {
+   select(id){selected=id;refresh()},
+   dispose(){observer.disconnect();dispose(view)}
+  }
+ }
+ function sync(host,sky,pose,showClock,showDate,dutyRole='off',mouseFollow=false){
   syncDuty(host,dutyRole,mouseFollow)
   if(host&&(showClock||showDate)){
    clock.firstChild.hidden=!showClock
@@ -733,5 +942,7 @@ function classroom(models,voice){
   const item=current={host,canvas,sky,pose,interactive,mouseFollow,pointer:null}
   start(item).catch(error=>{if(!item.closed){console.warn('什亭之匣 · 使用静态教室',error);retire();dispose(item)}})
  }
+ sync.preview=preview
+ return sync
 }
 

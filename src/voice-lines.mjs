@@ -1,4 +1,29 @@
 export const subtitles={}
+export const expressions={
+ Arona_Default_TTS:'31',
+ Arona_Work_In_1:'32',
+ Arona_Work_In_2:'20',
+ Arona_Work_In_3:'02',
+ Arona_Work_In_4:'03',
+ Arona_Work_Talk_1:'31',
+ Arona_Work_Talk_2:'03',
+ Arona_Work_Talk_3:'15',
+ Arona_Work_Talk_4:'32',
+ Arona_Work_Talk_5:'15',
+ Arona_Work_Talk_6:'04',
+ Arona_Work_Talk_7_1:'12',
+ NP0035_Default_TTS:'01',
+ NP0035_Work_In_1_1:'00',
+ NP0035_Work_In_1_2:'03',
+ NP0035_Work_In_2:'02',
+ NP0035_Work_In_3:'08',
+ NP0035_Work_In_4:'01',
+ NP0035_Work_Talk_1:'03',
+ NP0035_Work_Talk_2:'02',
+ NP0035_Work_Talk_3:'15',
+ NP0035_Work_Talk_4:'11',
+ NP0035_Work_Talk_5:'06'
+}
 function line(id,text){
  if(subtitles[id]||!text)throw new Error('Invalid subtitle: '+id)
  subtitles[id]=text

@@ -61,7 +61,7 @@ def check_overviews():
     previews=json.loads((base/'screenshots.json').read_text(encoding='utf8'))
     image_pattern=r'!\[[^\]]+\]\(([^)]+)\)'
     assert previews==re.findall(image_pattern,(base/'readme.md').read_text(encoding='utf8'))
-    assert len(previews)==len(set(previews))==8
+    assert len(previews)==len(set(previews))==9
     for path in previews:
         assert re.fullmatch(r'src/preview/[a-z-]+\.png',path)
         image=(package/path).read_bytes()
@@ -223,6 +223,17 @@ def check_voices(browser):
     data,_=json.JSONDecoder().raw_decode(client,client.rindex('{"ja":{'))
     ids=set(data['ja'])
     assert len(ids)==84 and ids==set(data['subtitles'])
+    for role,groups in data['foreground'].items():
+        for pool in groups.values():
+            for entry in pool:
+                for key in entry if isinstance(entry,list) else [entry]:
+                    code=data['expressions'][key]
+                    assert code.isdigit() and len(code)==2
+                    if role=='arona':
+                        assert 1<=int(code)<=32 and code not in ('17','29','30'),(key,code)
+                    else:
+                        assert 0<=int(code)<=20 and code!='13',(key,code)
+    assert data['expressions']['NP0035_Work_Talk_4']=='11'
     assert all(text.strip() for text in data['subtitles'].values())
     assert [len(data['rooms'][key]) for key in ('day','night')]==[8,7]
     used=set()
@@ -276,7 +287,7 @@ def check_voices(browser):
     probe.evaluate("settings.voiceIdle='0';voice.refresh();finish()")
     probe.clock.fast_forward(60000)
     assert probe.evaluate('historyIds.length')==5
-    probe.evaluate("settings.voiceIdle='15';voice.refresh();room.front={};voice.wake('plana')")
+    probe.evaluate("settings.voiceIdle='15';voice.refresh();window.speech=[];room.front={role:'plana',reactions:{speech:(...event)=>speech.push(event)}};voice.wake('plana')")
     assert probe.evaluate('current.id')=='NP0035_Work_PlanaWatchSky_Exit_1'
     probe.evaluate("voice.greet('plana')")
     assert probe.evaluate('current.id')=='NP0035_Work_PlanaWatchSky_Exit_1'
@@ -285,6 +296,11 @@ def check_voices(browser):
     probe.evaluate("voice.reply('plana');voice.reply('plana')")
     a,b=probe.evaluate('historyIds.slice(-2)')
     assert a!=b and all(key.startswith('NP0035_Work_Talk_') for key in (a,b))
+    assert probe.evaluate('speech.at(-1)')==['playing',data['expressions'][b]]
+    probe.evaluate('current.onpause()')
+    assert probe.evaluate('speech.at(-1)[0]')=='pause'
+    probe.evaluate('current.onplaying();finish()')
+    assert probe.evaluate('speech.at(-1)[0]')=='end'
     probe.evaluate('room.front=null;voice.back()')
     probe.clock.fast_forward(15500)
     assert probe.evaluate('current.id')=='Arona_Work_PlanaWatchSky_Talk_1_1'
@@ -390,10 +406,12 @@ def check_duty_models(browser):
     probe.on('pageerror',lambda error:errors.append(str(error)))
     probe.set_content('<style>body{margin:0}#host{position:relative;height:700px}canvas{position:absolute}</style><div id="host"></div>')
     probe.add_script_tag(content=runtime)
+    probe.add_script_tag(path=base/'src/expressions.js')
     probe.add_script_tag(path=base/'src/scene.js')
     probe.evaluate("""models=>{
       window.levels={arona:null,plana:null}
-      window.sync=classroom(models,{setDuty(item){window.duty=item},mouth(role){return levels[role]}})
+      window.settings={expressionMode:'natural',expressionAuto:true}
+      window.sync=classroom(models,{setDuty(item){window.duty=item},mouth(role){return levels[role]}},settings)
       window.host=document.querySelector('#host')
       window.mouthSlot=()=>duty.skeleton.findSlot(duty.role==='arona'?'Mouse_01':'Mouth_01')
       window.mouthScale=()=>[mouthSlot().bone.scaleX,mouthSlot().bone.scaleY]
@@ -442,9 +460,71 @@ def check_duty_models(browser):
         assert probe.evaluate('mouthSlot().attachment.name')==closed
         assert probe.evaluate('mouthScale()')==closed_scale
         probe.screenshot(path=out/f'sk-lipsync-{role}-closed.png')
+        check_expression_models(probe,role)
     probe.evaluate('sync(null)')
     assert probe.locator('canvas').count()==0
     probe.close()
+
+
+def check_expression_models(probe,role):
+    results=probe.evaluate("""role=>{
+      const slot=mouthSlot(),key=role==='arona'?'fixedArona':'fixedPlana'
+      const count=role==='arona'?32:20
+      const ids=Array.from({length:count+(role==='arona'?0:1)},(_,i)=>String(i+(role==='arona'?1:0)).padStart(2,'0')).concat('99')
+      const bounds=duty.canvas.getBoundingClientRect()
+      const signature=()=>[slot.attachment.name,...mouthScale(),duty.skeleton.findSlot('R_Eye_01').attachment?.name]
+      const errors=[]
+      settings.expressionMode='fixed'
+      duty.state.timeScale=1
+      for(const id of ids){
+        settings[key]=id
+        for(let i=0;i<4;i++)duty.resize()
+        duty.state.timeScale=0
+        const actual=duty.state.getCurrent(3)?.animation.name
+        if(actual!==id||duty.canvas.dataset.expression!==id)errors.push([id,'expression',actual])
+        const rest=signature()
+        levels[role]=.23
+        duty.resize()
+        const small=mouthSize()
+        levels[role]=.96
+        duty.resize()
+        const large=mouthSize()
+        const vertical=large.height-small.height
+        if(!(vertical>1&&Math.abs(large.width-small.width)<vertical*.45))errors.push([id,'mouth',small,large])
+        levels[role]=0
+        for(let i=0;i<3;i++)duty.resize()
+        const closed=role==='arona'?[1,6,7,8,10]:[1,2,3,5,6,9,10,11]
+        if(!closed.includes(Number(slot.attachment.name.slice(-2))))errors.push([id,'silence',slot.attachment.name])
+        levels[role]=null
+        duty.resize()
+        if(String(signature())!==String(rest))errors.push([id,'restore',rest,signature()])
+        const box=duty.canvas.getBoundingClientRect()
+        if(box.width!==bounds.width||box.height!==bounds.height||box.x!==bounds.x||box.y!==bounds.y)errors.push([id,'box'])
+        duty.state.timeScale=1
+      }
+      settings.expressionMode='off'
+      for(let i=0;i<5;i++)duty.resize()
+      if(duty.state.getCurrent(3)||duty.canvas.dataset.expression)errors.push(['track not cleared'])
+      settings.expressionMode='natural'
+      duty.resize()
+      return errors
+    }""",role)
+    assert not results,(role,results)
+    probe.evaluate("""role=>{
+      settings.expressionMode='fixed'
+      settings[role==='arona'?'fixedArona':'fixedPlana']='01'
+      for(let i=0;i<6;i++)duty.resize()
+      window.faceSlots=()=>duty.skeleton.slots.filter(s=>/Eye_Cover|Eyebrows|Mouth|Mouse|Flush|halo_normal/i.test(s.data.name)).map(s=>s.attachment?.name)
+    }""",role)
+    rest=probe.evaluate('faceSlots()')
+    box=probe.locator('#sk-duty').bounding_box()
+    probe.mouse.move(box['x']+box['width']*.52,box['y']+box['height']*.23)
+    probe.mouse.down()
+    probe.wait_for_selector('#sk-duty[data-animation=Pat_01_M]')
+    assert rest==probe.evaluate('faceSlots()'),f'{role} head pat overrides the fixed face'
+    probe.mouse.up()
+    probe.wait_for_selector('#sk-duty[data-animation=Idle_01]')
+    probe.evaluate("settings.expressionMode='natural'")
 
 
 def check_speech_rendering(browser):
@@ -457,6 +537,7 @@ def check_speech_rendering(browser):
     probe.on('pageerror',lambda error:failures.append(str(error)))
     probe.set_content('<style>body{margin:0}#host{position:relative;height:700px}canvas{position:absolute}button{position:absolute;z-index:2}</style><div id="host"><button>播放语音</button></div>')
     probe.add_script_tag(content=runtime)
+    probe.add_script_tag(path=base/'src/expressions.js')
     probe.add_script_tag(path=base/'src/voice.js')
     probe.add_script_tag(path=base/'src/scene.js')
     probe.evaluate("""({models,voices})=>{
@@ -472,32 +553,46 @@ def check_speech_rendering(browser):
       window.host=document.querySelector('#host')
       document.querySelector('button').onclick=()=>voice.reply(duty.role)
       window.mouthSlot=()=>duty.skeleton.findSlot(duty.role==='arona'?'Mouse_01':'Mouth_01')
+      window.speaking=()=>!!duty.mouth.base&&mouthSlot().bone.scaleX<duty.mouth.base.scaleX
+      window.restMouth=()=>duty.state.getCurrent(3).animation.timelines.find(t=>t.slotIndex===mouthSlot().data.index&&t.attachmentNames).attachmentNames[0]
     }""",{'models':models,'voices':voices})
     for role,closed in (('arona','Mouse_01'),('plana','Mouth_01')):
         probe.evaluate("role=>sync(host,'day',null,false,false,role,false)",role)
         probe.wait_for_selector(f'#sk-duty[data-role={role}][data-ready]',timeout=6000)
         assert probe.evaluate('mouthSlot().attachment.name')==closed
         probe.locator('button').click()
-        probe.wait_for_function('closed=>mouthSlot().attachment.name!==closed',arg=closed,timeout=4000)
+        probe.wait_for_function('speaking()',timeout=4000)
+        probe.wait_for_selector('#sk-duty[data-reaction=voice]',timeout=1500)
         assert probe.locator('#sk-subtitle').count()==0
         probe.evaluate('settings.voiceLipsync=false;voice.refresh()')
-        probe.wait_for_function('closed=>mouthSlot().attachment.name===closed',arg=closed,timeout=1000)
+        probe.wait_for_function('!duty.mouth.base&&mouthSlot().attachment.name===restMouth()',timeout=1000)
         assert probe.evaluate('!clip.paused')
         probe.evaluate('settings.voiceLipsync=true;voice.refresh()')
-        probe.wait_for_function('closed=>mouthSlot().attachment.name!==closed',arg=closed,timeout=3000)
+        probe.wait_for_function('speaking()',timeout=3000)
         probe.evaluate('clip.pause()')
+        probe.wait_for_selector('#sk-duty[data-reaction=voice]',state='detached',timeout=1500)
         probe.wait_for_function('closed=>mouthSlot().attachment.name===closed',arg=closed,timeout=1000)
         probe.evaluate('clip.play()')
-        probe.wait_for_function('closed=>mouthSlot().attachment.name!==closed',arg=closed,timeout=3000)
+        probe.wait_for_selector('#sk-duty[data-reaction=voice]',timeout=1500)
+        probe.wait_for_function('speaking()',timeout=3000)
         probe.evaluate('clip.currentTime=clip.duration-.03')
         probe.wait_for_function('clip.ended',timeout=2000)
         probe.wait_for_function('closed=>mouthSlot().attachment.name===closed',arg=closed,timeout=1000)
         probe.locator('button').click()
-        probe.wait_for_function('closed=>mouthSlot().attachment.name!==closed',arg=closed,timeout=4000)
+        probe.wait_for_function('speaking()',timeout=4000)
         probe.evaluate('settings.voice=false;voice.refresh()')
         probe.wait_for_function('closed=>mouthSlot().attachment.name===closed',arg=closed,timeout=1000)
         assert probe.evaluate('clip.paused')
         probe.evaluate('settings.voice=true')
+    probe.evaluate("""()=>{
+      window.foregroundEvents=[]
+      window.foreground={role:'arona',reactions:{speech:(event,id)=>foregroundEvents.push([event,id])}}
+      voice.enter({canvas:{getAnimations:()=>[]},host,sky:'day',pose:{id:'00'},front:foreground})
+      voice.greet('arona')
+    }""")
+    probe.wait_for_function("()=>foregroundEvents.some(([event])=>event==='playing')",timeout=4000)
+    assert probe.evaluate("foregroundEvents.some(([event,id])=>event==='playing'&&['02','03','20','31','32'].includes(id))"),probe.evaluate('foregroundEvents')
+    probe.evaluate('voice.leave()')
     probe.evaluate('sync(null)')
     assert probe.locator('canvas,#sk-subtitle').count()==0
     assert failures==[],failures
@@ -582,10 +677,319 @@ def check_lipsync(browser):
     probe.close()
 
 
+def interaction_page(browser):
+    page=browser.new_page(viewport={'width':1100,'height':750},reduced_motion='no-preference')
+    page.on('pageerror',lambda e:errors.append(str(e)))
+    page.goto((base/'dist').as_uri()+'/')
+    page.set_content("""<style>body{margin:0;font:14px 'Microsoft YaHei'}.a_root{height:100vh;position:relative}
+        .a_composerStack{position:absolute;bottom:14px;left:20%;width:60%}.a_card{height:96px}
+        .sk-integrated{position:fixed;inset:0 auto 0 0;width:min(460px,100%);padding:12px;overflow:auto;z-index:30;box-sizing:border-box}</style>
+        <div class="a_mainPanel"><div class="a_root" data-phase="active"><div class="a_composerStack"><div class="a_card"><textarea></textarea></div></div></div></div>
+        <div class="sk-integrated" style="display:none"></div><script>
+        const panel=document.querySelector('.sk-integrated')
+        const react={useRef:()=>({current:panel}),useLayoutEffect:f=>window.cleanup=f(),createElement(){}}
+        window.__ModuleLoader__={load({factory}){window.mount=()=>factory(()=>react).apply({slots:{inject(k,f){f()},register(config,render){render()}},effect(f){const stop=f();window.dispose=()=>{cleanup();stop()}}});mount()}}
+        localStorage.setItem('shittim-v2',JSON.stringify({intro:false,sceneVoice:false,voice:false,sky:'day',workspace:'static',workspaceDuty:'arona'}))
+        window.option=(name,value)=>{
+          const el=panel.querySelector('[name='+name+']')
+          el[el.type==='checkbox'?'checked':'value']=value
+          el.dispatchEvent(new Event('change',{bubbles:true}))
+        }
+        window.saved=()=>JSON.parse(localStorage.getItem('shittim-v2'))
+        </script>""")
+    page.add_script_tag(path=base/'dist/client.js')
+    page.wait_for_selector('#sk-duty[data-ready]',timeout=6000)
+    return page
+
+
+def body_point(canvas):
+    b=canvas.bounding_box()
+    return b['x']+b['width']*.5,b['y']+b['height']*.5
+
+
+def check_character_drag(page,canvas,key,dx,dy):
+    start=canvas.bounding_box()
+    x,y=body_point(canvas)
+    page.mouse.move(x,y)
+    cursor=canvas.evaluate("c=>getComputedStyle(c).cursor")
+    page.mouse.down()
+    page.wait_for_timeout(130)
+    assert not canvas.get_attribute('data-dragging')
+    page.wait_for_selector('html[data-sk-dragging] canvas[data-dragging]',timeout=1500)
+    assert canvas.evaluate("c=>getComputedStyle(c).cursor")!=cursor
+    assert page.locator('textarea').first.evaluate("c=>getComputedStyle(c).cursor===getComputedStyle(document.querySelector('[data-dragging]')).cursor")
+    page.mouse.move(x+dx,y+dy,steps=4)
+    page.mouse.up()
+    page.wait_for_timeout(140)
+    end=canvas.bounding_box()
+    assert abs(end['x']-start['x']-dx)<3 and abs(end['y']-start['y']-dy)<3,(start,end)
+    assert page.locator('[data-sk-dragging],[data-dragging],#sk-subtitle').count()==0
+    position=page.evaluate("key=>JSON.parse(localStorage.getItem('shittim-v2'))[key]",key)
+    assert all(0<=position[axis]<=1 for axis in ('x','y'))
+    x,y=body_point(canvas)
+    for px in (x-40,x+40,x-40,x+40,x-40,x+40,x-40):
+        page.mouse.move(px,y)
+        page.wait_for_timeout(90)
+    page.wait_for_selector('[data-reaction=dizzy]',timeout=1200)
+    for cancel in ['blur','Escape']:
+        page.mouse.move(*body_point(canvas))
+        page.mouse.down()
+        page.wait_for_selector('html[data-sk-dragging]',timeout=1500)
+        page.mouse.move(3,4)
+        if cancel=='Escape':
+            page.keyboard.press('Escape')
+        else:
+            page.evaluate("window.dispatchEvent(new Event('blur'))")
+        page.mouse.up()
+        page.wait_for_timeout(120)
+        assert canvas.bounding_box()==end
+        assert page.locator('[data-sk-dragging],[data-dragging]').count()==0
+        assert page.evaluate("key=>JSON.parse(localStorage.getItem('shittim-v2'))[key]",key)==position
+    return end
+
+
+def check_drag_and_size(browser):
+    page=interaction_page(browser)
+    duty=page.locator('#sk-duty')
+    page.evaluate("option('voice',true)")
+    b=check_character_drag(page,duty,'dutyPosition',-285,-208)
+    page.evaluate("dispose();mount()")
+    page.wait_for_selector('#sk-duty[data-ready]',timeout=6000)
+    assert duty.bounding_box()==b
+    page.evaluate("option('workspaceDutySize',150)")
+    large=duty.bounding_box()
+    assert abs(large['height']/b['height']-1.5)<.02,(b,large)
+    assert page.evaluate('saved().workspaceDutySize')==150
+    page.evaluate("option('workspaceDutySize',65);option('cursorEnabled',false)")
+    assert abs(duty.bounding_box()['height']/b['height']-.65)<.02
+    page.mouse.move(*body_point(duty))
+    page.mouse.down()
+    page.wait_for_selector('html[data-sk-dragging]',timeout=1500)
+    assert duty.evaluate("el=>getComputedStyle(el).cursor")=='grabbing'
+    page.mouse.move(0,0)
+    page.mouse.up()
+    page.wait_for_timeout(100)
+    assert duty.bounding_box()['x']>=0 and duty.bounding_box()['y']>=0
+    page.evaluate("option('workspaceDutySize',200)")
+    page.set_viewport_size({'width':412,'height':610})
+    page.wait_for_timeout(150)
+    page.mouse.move(*body_point(duty))
+    page.mouse.down()
+    page.wait_for_selector('html[data-sk-dragging]',timeout=1500)
+    page.mouse.move(240,604)
+    page.mouse.up()
+    page.wait_for_timeout(100)
+    assert duty.evaluate("""d=>{
+        const r=d.getBoundingClientRect(),c=document.querySelector('.a_card').getBoundingClientRect()
+        return r.x>=0&&r.y>=0&&r.right<=innerWidth&&r.bottom<=c.top
+    }""")
+    page.evaluate("document.querySelector('[data-sk-reset-position]').click()")
+    assert page.evaluate('!saved().dutyPosition')
+    page.set_viewport_size({'width':730,'height':750})
+    page.wait_for_timeout(150)
+    heights=[]
+    for size in [50,75,95,100,105,125,150,200]:
+        page.evaluate("s=>option('workspaceDutySize',s)",size)
+        heights.append(duty.bounding_box()['height'])
+    assert sorted(heights)==heights and heights[-1]>heights[0]*3,heights
+    page.mouse.move(*body_point(duty))
+    page.mouse.down()
+    page.wait_for_selector('html[data-sk-dragging]',timeout=1500)
+    page.evaluate("option('enabled',false)")
+    page.mouse.up()
+    assert page.locator('[data-sk-dragging],#sk-duty').count()==0
+    page.evaluate('dispose()')
+    page.close()
+
+
+def check_expression_rules(browser):
+    page=browser.new_page(reduced_motion='no-preference')
+    page.set_content('<canvas data-ready="true"></canvas><dialog></dialog>')
+    page.add_script_tag(path=base/'src/expressions.js')
+    page.evaluate("""()=>{
+      window.now=1000
+      performance.now=()=>now
+      window.settings={expressionMode:'natural',expressionAuto:true}
+      window.reduced=matchMedia('(prefers-reduced-motion: reduce)')
+      window.canvas=document.querySelector('canvas')
+      window.view={canvas,role:'arona',controls:new AbortController(),state:{setAnimation(){return {}}}}
+      window.behavior=characterReactions(view,settings,reduced,(_,e)=>e.clientX<50)
+      window.tick=ms=>{now+=ms;behavior.update();return canvas.dataset.reaction||'rest'}
+      window.move=(x,y,ms=0,buttons=0)=>{
+        now+=ms
+        canvas.dispatchEvent(new PointerEvent('pointermove',{clientX:x,clientY:y,pointerType:'mouse',bubbles:true,buttons}))
+        return tick(0)
+      }
+      window.shake=(step,buttons=0)=>[100,240,100,240,100,240,100].map(y=>move(80,y,step,buttons))
+      window.key=type=>document.dispatchEvent(new Event(type))
+    }""")
+    def run(js):
+        return page.evaluate(js)
+    assert run('[tick(89999),tick(1)]')==['rest','idle']
+    assert run("key('input');tick(0)")=='rest'
+    assert run("[move(30,60),tick(500)]")==['rest','rest']
+    assert run("key('compositionstart');tick(100000)")=='rest'
+    assert 'dizzy' not in run('shake(80)')
+    assert run("key('compositionend');tick(5001)")=='rest'
+    assert run("document.querySelector('dialog').showModal();tick(90000)")=='rest'
+    assert run("document.querySelector('dialog').close();tick(100)")=='rest'
+    assert run("[move(20,0),tick(449),tick(1),tick(1001)]")==['rest','rest','hover','rest']
+    assert run("[move(70,0),move(20,0),tick(1200)]")==['rest']*3
+    assert 'dizzy' not in run("shake(440)")
+    assert 'dizzy' not in run("shake(65,1)")
+    assert run("behavior.startDrag();shake(65,1).at(-1)")=='dizzy'
+    assert run("behavior.endDrag();tick(1801)")=='rest'
+    assert run("behavior.speech('playing','31');tick(100000)")=='voice'
+    assert run("behavior.startPat();tick(0)")=='pat'
+    assert run("behavior.endPat();tick(0)")=='voice'
+    assert run('[behavior.tap(true),behavior.tap(true),behavior.tap(true),tick(0)]')==[True,True,False,'repeat']
+    assert run("tick(1001)")=='voice'
+    assert run("[behavior.tap(true),tick(10)]")==[False,'tap']
+    assert run("behavior.speech('playing','31');tick(20)")=='tap'
+    assert run("tick(1001)")=='voice'
+    assert run("behavior.speech('end','31');[tick(599),tick(2)]")==['voice','rest']
+    assert run("settings.expressionAuto=false;tick(180001)")=='rest'
+    assert run("move(22,0);tick(1000)")=='rest'
+    assert run("shake(80).at(-1)")=='dizzy'
+    assert run("key('visibilitychange');tick(0)")=='rest'
+    assert run("tick(8100);move(370,100);move(80,100,80);shake(80).at(-1)")=='dizzy'
+    assert run("key('visibilitychange');tick(0)")=='rest'
+    assert run("view.controls.abort();tick(10000);shake(80).at(-1)")=='rest'
+    page.close()
+
+
+def check_expression_interactions(browser):
+    page=interaction_page(browser)
+    duty=page.locator('#sk-duty')
+    def shake():
+        for x in (200,410,200,410,200,410,200):
+            page.mouse.move(x,270)
+    for role,dizzy in [('arona','29'),('plana','13')]:
+        page.evaluate("role=>option('workspaceDuty',role)",role)
+        page.wait_for_selector(f'#sk-duty[data-role={role}][data-ready]',timeout=6000)
+        assert duty.get_attribute('data-expression')=='01'
+        page.mouse.move(110,270)
+        page.mouse.move(460,270,steps=6)
+        for i in range(8):
+            page.mouse.move(460+8*(i%2),270)
+        page.wait_for_timeout(100)
+        assert duty.get_attribute('data-expression')=='01'
+        shake()
+        page.wait_for_selector(f'#sk-duty[data-expression="{dizzy}"][data-reaction=dizzy]',timeout=1000)
+        page.screenshot(path=out/f'sk-dizzy-{role}.png')
+        page.wait_for_selector('#sk-duty[data-expression="01"]',timeout=3000)
+        shake()
+        page.wait_for_timeout(120)
+        assert duty.get_attribute('data-expression')=='01'
+        x,y=body_point(duty)
+        page.mouse.move(x,y)
+        page.wait_for_selector('#sk-duty[data-reaction=hover]',timeout=1400)
+        for i in range(3):
+            page.mouse.click(x,y)
+        page.wait_for_selector('#sk-duty[data-reaction=repeat]',timeout=900)
+        assert duty.get_attribute('data-expression')!=dizzy
+        b=duty.bounding_box()
+        page.mouse.move(x,b['y']+b['height']*.23)
+        page.mouse.down()
+        page.wait_for_selector('#sk-duty[data-reaction=pat][data-animation=Pat_01_M]',timeout=1200)
+        page.wait_for_timeout(1570)
+        assert duty.get_attribute('data-expression') in (['11','16','19'] if role=='arona' else ['15','17','18'])
+        page.mouse.up()
+        page.wait_for_selector('#sk-duty[data-animation=Idle_01][data-expression="01"]',timeout=2600)
+        assert duty.bounding_box()==b and not page.locator('#sk-subtitle').count()
+    page.evaluate("option('workspaceDuty','arona');option('expressionMode','off')")
+    page.wait_for_selector('#sk-duty[data-role=arona][data-ready]')
+    shake()
+    assert not duty.get_attribute('data-expression')
+    page.evaluate("option('expressionMode','natural')")
+    page.emulate_media(reduced_motion='reduce')
+    shake()
+    assert duty.get_attribute('data-expression')!='29'
+    page.emulate_media(reduced_motion='no-preference')
+    page.locator('textarea').fill('正在输入')
+    shake()
+    page.wait_for_timeout(150)
+    assert duty.get_attribute('data-expression')=='01'
+    page.evaluate('dispose()')
+    page.close()
+
+
+def check_expression_gallery(browser):
+    page=interaction_page(browser)
+    page.evaluate("panel.style.display='block'")
+    trigger=page.locator('[data-sk-open-expressions]')
+    assert trigger.count()==1
+    before=page.evaluate('saved()')
+    trigger.click()
+    dialog=page.locator('#sk-expressions')
+    tiles=dialog.locator('[data-expression-id]')
+    preview=dialog.locator('canvas')
+    def loaded(role,count):
+        page.wait_for_function("""([role,count])=>{
+          const dialog=document.querySelector('#sk-expressions')
+          return dialog?.querySelector('canvas[data-role='+role+'][data-ready]')&&
+            [...dialog.querySelectorAll('[data-expression-id] img')].filter(i=>i.complete&&i.naturalWidth>0).length===count
+        }""",arg=[role,count],timeout=15000)
+        assert preview.count()==1 and tiles.count()==count
+        assert tiles.evaluate_all("""items=>items.every(item=>{
+          const box=item.getBoundingClientRect(),text=item.querySelector('span').getBoundingClientRect()
+          return text.bottom<=box.bottom&&text.left>=box.left&&text.right<=box.right
+        })"""), 'Expression thumbnails or names are clipped'
+    loaded('arona',33)
+    assert dialog.locator('[data-expression-id="00"]').count()==0
+    dialog.locator('input[type=search]').fill('00')
+    assert tiles.count()==1 and tiles.first.get_attribute('data-expression-id')=='01'
+    dialog.locator('input[type=search]').fill('眩晕')
+    dialog.locator('[data-expression-id="29"]').click()
+    page.wait_for_selector('#sk-expressions canvas[data-expression="29"]')
+    assert page.evaluate('saved()')==before
+    assert page.locator('#sk-duty').get_attribute('data-expression')=='01'
+    page.keyboard.press('Escape')
+    assert not dialog.count() and trigger.evaluate('b=>b===document.activeElement')
+    trigger.click()
+    loaded('arona',33)
+    dialog.locator('[data-expression-id="03"]').click()
+    page.screenshot(path=out/'sk-expressions-day.png')
+    dialog.get_by_role('button',name='设为固定表情').click()
+    page.wait_for_selector('#sk-duty[data-expression="03"][data-reaction=fixed]')
+    assert page.evaluate("saved().expressionMode==='fixed'&&saved().fixedArona==='03'")
+    page.evaluate("option('sky','night')")
+    trigger.click()
+    dialog.locator('[data-expression-role=plana]').click()
+    loaded('plana',22)
+    dialog.locator('[data-expression-id="13"]').click()
+    page.wait_for_selector('#sk-expressions canvas[data-expression="13"]')
+    page.screenshot(path=out/'sk-expressions-night.png')
+    dialog.get_by_role('button',name='设为固定表情').click()
+    assert page.evaluate("saved().fixedPlana==='13'&&saved().fixedArona==='03'")
+    page.evaluate("option('workspaceDuty','plana');dispose();mount()")
+    page.wait_for_selector('#sk-duty[data-role=plana][data-expression="13"][data-ready]')
+    page.emulate_media(reduced_motion='reduce')
+    page.set_viewport_size({'width':390,'height':640})
+    trigger.click()
+    loaded('plana',22)
+    assert dialog.evaluate('d=>d.scrollWidth<=d.clientWidth&&d.getBoundingClientRect().bottom<=innerHeight')
+    page.screenshot(path=out/'sk-expressions-narrow.png')
+    dialog.locator('[data-expression-id="16"]').click()
+    page.evaluate("option('voice',true)")
+    dialog.get_by_role('button',name='设为固定表情').click()
+    page.wait_for_selector('#sk-duty[data-expression="16"][data-reaction=fixed]',timeout=1800)
+    trigger.click()
+    page.evaluate("option('enabled',false)")
+    assert not dialog.count()
+    page.evaluate('dispose()')
+    assert not page.locator('[id^=sk-]').count()
+    page.close()
+
+
 check_discovery_metadata()
 check_overviews()
 with sync_playwright() as p:
     browser=p.chromium.launch(channel='chrome',headless=True,args=['--enable-unsafe-swiftshader','--disable-audio-output'])
+    check_drag_and_size(browser)
+    check_expression_rules(browser)
+    check_expression_interactions(browser)
+    check_expression_gallery(browser)
     check_lipsync(browser)
     check_duty_models(browser)
     check_speech_rendering(browser)
@@ -1051,6 +1455,13 @@ with sync_playwright() as p:
     assert page.locator('#sk-still').get_attribute('data-room')=='2'
     assert page.locator('#sk-subtitle').count()==0
     snap('touch')
+    b=front.bounding_box()
+    check_character_drag(page,front,'foregroundPosition',page.viewport_size['width']-2*b['x']-b['width'],-48)
+    assert front.bounding_box()['x']<page.locator('.a_card').bounding_box()['x']
+    page.screenshot(path=out/'sk-foreground-moved.png')
+    page.evaluate("document.querySelector('[data-sk-reset-position]').click()")
+    page.wait_for_timeout(120)
+    check_side()
     assert page.locator('#sk-panel,#sk-gear').count()==0
     set_option('clock',False)
     assert page.locator('#sk-clock b').is_hidden() and page.locator('#sk-clock span').is_visible()

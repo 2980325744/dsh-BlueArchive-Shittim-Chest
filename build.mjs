@@ -1,7 +1,7 @@
 import {build} from 'esbuild'
 import sharp from 'sharp'
 import {TextureAtlas} from '@esotericsoftware/spine-webgl'
-import {foreground,rooms,subtitles} from './src/voice-lines.mjs'
+import {expressions,foreground,rooms,subtitles} from './src/voice-lines.mjs'
 
 import {readFileSync as read,writeFileSync as write,mkdirSync,unlinkSync} from 'node:fs'
 import {join,dirname} from 'node:path'
@@ -11,7 +11,7 @@ const source=join(root,'src'),assets=process.env.SHITTIM_ASSETS||join(source,'as
 const data=(path,mime)=>'data:image/'+mime+';base64,'+read(path).toString('base64')
 const images=['room-day_1-2560x1440','room-night_1-2560x1440','enter_splash_day','enter_splash']
 const boot=read(join(source,'boot.js'),'utf8')
-const runtimeSource=[boot,...['scene.js','water.js','voice.js','theme.js'].map(n=>read(join(source,n),'utf8'))].join('\n')
+const runtimeSource=[boot,...['expressions.js','expression-gallery.js','scene.js','water.js','voice.js','theme.js'].map(n=>read(join(source,n),'utf8'))].join('\n')
 const cursorDir=join(source,'assets','cursors')
 const cursorSets={
  regular:{default:'normal.cur',pointer:'pen.cur',link:'link.cur',help:'help.cur',wait:'loading.ani',text:'text.ani',move:'move.cur',blocked:'block.cur',cross:'areaselect.cur',ew:'resizeWE.cur',ns:'resizeNS.cur',nwse:'resizeDIAG1.cur',nesw:'resizeDIAG2.cur'},
@@ -149,7 +149,10 @@ models.arona={atlas:aronaAtlas,pages:await Promise.all(new TextureAtlas(aronaAtl
 const voiceFile=read(pathFor('voice.pak'))
 if(voiceFile.toString('ascii',0,4)!=='SLVP')throw new Error('Unsupported voice pack')
 const voiceCount=voiceFile.readUInt32LE(8),voiceTable=176,voiceDataStart=voiceTable+voiceCount*56
-const voices={ja:{},subtitles,foreground,rooms}
+const voices={ja:{},subtitles,foreground,rooms,expressions}
+for(const group of Object.values(foreground)){
+ for(const id of Object.values(group).flat(2))if(!expressions[id])throw new Error('Missing voice expression: '+id)
+}
 for(let i=0;i<voiceCount;i++){
  const offset=voiceTable+i*56,name=voiceFile.toString('utf8',offset,offset+48).replace(/\0.*$/s,'')
  const start=voiceDataStart+voiceFile.readUInt32LE(offset+48),size=voiceFile.readUInt32LE(offset+52)

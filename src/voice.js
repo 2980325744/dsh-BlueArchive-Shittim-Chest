@@ -10,16 +10,23 @@ function classroomVoice(voices,state){
  function available(){
   return state.enabled&&state.voice&&(room?.canvas?.isConnected||dutyRoom?.canvas?.isConnected)&&!document.hidden&&!document.getElementById('sk-start')
  }
+ function speech(event){
+  const face=voices.expressions?.[spoken]
+  const role=spoken?.startsWith('NP0035_')?'plana':'arona'
+  const view=[room?.front,dutyRoom].find(item=>item?.role===role)
+  if(face)view?.reactions?.speech(event,face)
+ }
  function stop(){
   clearTimeout(idleTimer)
   clearTimeout(captionTimer)
   idleTimer=null
   greeting=null
+  speech('stop')
   spoken=null
   document.removeEventListener('click',retry)
   document.removeEventListener('keydown',retry)
   if(audio){
-   audio.onplaying=audio.onended=audio.onerror=null
+   audio.onplaying=audio.onpause=audio.onended=audio.onerror=null
    audio.pause()
    audio=null
   }
@@ -91,9 +98,16 @@ function classroomVoice(voices,state){
    subtitle.dataset.voice=id
    speaker.textContent=plana?'普拉纳':'阿罗娜'
    text.textContent=voices.subtitles[id]
-   clip.onplaying=()=>{caption();dutyRoom?.resize?.()}
+   clip.onplaying=()=>{
+    if(audio!==clip)return
+    speech('playing')
+    caption()
+    dutyRoom?.resize?.()
+   }
+   clip.onpause=()=>{if(audio===clip&&!clip.ended)speech('pause')}
    clip.onended=()=>{
     if(audio!==clip)return
+    speech('end')
     audio=null
     spoken=null
     dutyRoom?.resize?.()
