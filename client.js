@@ -315,22 +315,11 @@ function characterReactions(view,settings,reduced,hit){
  }
  function update(){
   const face=select(performance.now())
-  const id=face?.id
   if(canvas.dataset.reaction!==face?.type){
    if(face)canvas.dataset.reaction=face.type
    else delete canvas.dataset.reaction
   }
-  const code=id||(settings.expressionMode==='off'?null:'01')
-  if((canvas.dataset.expression||null)===code)return
-  if(!code){
-   delete canvas.dataset.expression
-   view.state.clearTrack(3)
-   view.skeleton.setToSetupPose()
-   return
-  }
-  const track=view.state.setAnimation(3,code,true)
-  track.mixDuration=canvas.dataset.expression&&!reduced.matches?.18:0
-  canvas.dataset.expression=code
+  return face?.id||(settings.expressionMode==='off'?null:'01')
  }
  return {update,speech,tap,startPat,endPat,startDrag,endDrag}
 }
@@ -839,9 +828,80 @@ function classroom(models,voice,settings={},savePosition=()=>{}){
    bone.y+=horizontal.y*gaze.x+vertical.y*gaze.y
   }
  }
+ function beginBlend(view,duration){
+  if(reduced.matches||!view.canvas.dataset.ready){
+   view.blend=null
+   return 0
+  }
+  // Spine 只插值骨骼和颜色。切换贴图时保留当前可见的各层，连点时也从当前帧接续。
+  const before=new Map()
+  for(const layer of view.blend?.model?.drawOrder||view.skeleton.drawOrder){
+   if(!layer.attachment||layer.color.a<.005)continue
+   const slot=view.skeleton.slots[layer.data.index]
+   if(!before.has(slot))before.set(slot,new Map())
+   before.get(slot).set(layer.attachment,layer.color.a)
+  }
+  view.blend={before,duration,elapsed:0}
+  return duration
+ }
+ function mixAttachments(view,dt){
+  const {blend,skeleton}=view
+  if(!blend)return
+  if(!blend.before)blend.elapsed+=dt
+  if(reduced.matches||blend.elapsed>=blend.duration){
+   view.blend=null
+   return
+  }
+  if(blend.before){
+   const order=[]
+   blend.layers=[]
+   for(const slot of skeleton.drawOrder){
+    const from=blend.before.get(slot)
+    if(!from&&!slot.attachment||from?.size===1&&from.get(slot.attachment)===slot.color.a||slot===view.mouth?.slot&&view.mouth.base){
+     order.push(slot)
+     continue
+    }
+    const images=from||new Map()
+    if(slot.attachment&&!images.has(slot.attachment))images.set(slot.attachment,0)
+    for(const [attachment,alpha] of images){
+     const layer=new spine.Slot(slot.data,slot.bone)
+     layer.setAttachment(attachment)
+     order.push(layer)
+     blend.layers.push({slot,layer,alpha,incoming:attachment===slot.attachment})
+    }
+   }
+   blend.model=Object.create(skeleton)
+   blend.model.drawOrder=order
+   blend.before=null
+  }
+  const amount=smooth(blend.elapsed/blend.duration)
+  for(const {slot,layer,alpha,incoming} of blend.layers){
+   if(incoming)layer.setAttachment(slot.attachment)
+   layer.color.setFromColor(slot.color)
+   layer.color.a=alpha*(1-amount)+(incoming?slot.color.a*amount:0)
+  }
+ }
+ function setExpression(view,id,time=0){
+  const {state,canvas,skeleton}=view
+  if((canvas.dataset.expression||null)===id&&!(reduced.matches&&view.blend))return
+  const duration=beginBlend(view,canvas.dataset.reaction==='tap'?.16:.22)
+  if(!duration&&state.getCurrent(3)){
+   state.clearTrack(3)
+   skeleton.setToSetupPose()
+  }
+  if(!id){
+   if(duration)state.setEmptyAnimation(3,duration)
+   delete canvas.dataset.expression
+   return
+  }
+  const track=state.setAnimation(3,id,true)
+  track.mixDuration=duration
+  track.trackTime=time
+  canvas.dataset.expression=id
+ }
  function updatePose(view,dt){
   resetMouth(view)
-  view.reactions?.update()
+  if(view.reactions)setExpression(view,view.reactions.update())
   const {state,skeleton,gaze}=view
   state.update(dt)
   state.apply(skeleton)
@@ -857,6 +917,7 @@ function classroom(models,voice,settings={},savePosition=()=>{}){
    }
   }
   animateMouth(view,dt)
+  mixAttachments(view,dt)
   if(gaze)animateGaze(view,dt)
   skeleton.update(dt)
   skeleton.updateWorldTransform(spine.Physics.update)
@@ -913,7 +974,7 @@ function classroom(models,voice,settings={},savePosition=()=>{}){
    const white=new spine.Color(light,light,light,1)
    for(const slot of slots)slot.darkColor=white
   }
-  renderer.drawSkeleton(skeleton,false)
+  renderer.drawSkeleton(view.blend?.model||skeleton,false)
   if(light>0)for(const slot of slots)slot.darkColor=slot.data.darkColor
   if(particles)drawSparks(view,particles,t,role)
   renderer.end()
@@ -1102,17 +1163,17 @@ function classroom(models,voice,settings={},savePosition=()=>{}){
    e.stopPropagation()
    if(!e.repeat)reply(item)
   })
-  function draw(now){
+  function draw(now,force=false){
    item.frame=null
    if(item.closed||document.hidden||!canvas.isConnected||canvas.hidden)return
    item.paused=reduced.matches
    if(item.paused)resetAim()
    else{
     item.frame=requestAnimationFrame(draw)
-    if(last&&now-last<1000/30-1)return
+    if(!force&&last&&now-last<1000/30-1)return
    }
    if(item.context.gl.isContextLost())return
-   const dt=Math.min((now-last)/1000,.08)
+   const dt=last?Math.max(0,Math.min((now-last)/1000,.08)):0
    last=now
    animateCharacter(item,dt)
    render(item)
@@ -1131,8 +1192,7 @@ function classroom(models,voice,settings={},savePosition=()=>{}){
    if(!sizeCharacter(item))return
    const {offset,size,renderer}=item
    renderer.camera.position.set(offset.x+size.x/2,offset.y+size.y/2,0)
-   last=0
-   draw(performance.now())
+   draw(performance.now(),true)
   }
   item.observer=new ResizeObserver(resize)
   item.observer.observe(host)
@@ -1318,7 +1378,7 @@ function classroom(models,voice,settings={},savePosition=()=>{}){
   function draw(now){
    if(view.closed||document.hidden)return
    try{
-    const {renderer:{camera},state,context:{gl}}=view
+    const {renderer:{camera},context:{gl}}=view
     if(gl.isContextLost())throw new Error('WebGL context lost')
     if(!last||pending.length||now-last>=32){
      if(!last){
@@ -1335,12 +1395,7 @@ function classroom(models,voice,settings={},savePosition=()=>{}){
      camera.setViewport(canvas.width/factor,canvas.height/factor)
      camera.position.set(center,1390-camera.viewportHeight/2,0)
      gl.viewport(0,0,canvas.width,canvas.height)
-     if(selected!==canvas.dataset.expression){
-      state.clearTrack(3)
-      view.skeleton.setToSetupPose()
-      state.setAnimation(3,selected,true).trackTime=.6
-      canvas.dataset.expression=selected
-     }
+     setExpression(view,selected,.6)
      updatePose(view,reduced.matches||!last?0:Math.min(.08,(now-last)/1000))
      render(view)
      if(!canvas.dataset.ready)canvas.dataset.ready='true'

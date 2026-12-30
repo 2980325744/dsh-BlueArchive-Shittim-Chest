@@ -460,10 +460,64 @@ def check_duty_models(browser):
         assert probe.evaluate('mouthSlot().attachment.name')==closed
         assert probe.evaluate('mouthScale()')==closed_scale
         probe.screenshot(path=out/f'sk-lipsync-{role}-closed.png')
+        check_expression_transitions(probe,role)
         check_expression_models(probe,role)
     probe.evaluate('sync(null)')
     assert probe.locator('canvas').count()==0
     probe.close()
+
+
+def check_expression_transitions(probe,role):
+    samples=probe.evaluate("""role=>{
+      const key=role==='arona'?'fixedArona':'fixedPlana'
+      const draw=duty.renderer.drawSkeleton
+      const idle=duty.state.getCurrent(0)
+      let now=performance.now(),cover
+      performance.now=()=>now
+      duty.state.timeScale=1
+      settings.expressionMode='fixed'
+      duty.renderer.drawSkeleton=function(model,...args){
+        const layers=model.drawOrder.filter(s=>s.data.name==='R_Eye_Cover_01'&&s.attachment)
+        cover=layers.reduce((sum,s)=>sum+s.color.a,0)
+        if(model.drawOrder.filter(s=>s.data.name==='Head_01').length!==1)throw Error('Head duplicated')
+        return draw.call(this,model,...args)
+      }
+      function frame(id,ms=32){
+        settings[key]=id
+        now+=ms
+        duty.resize()
+        if(duty.state.getCurrent(0)!==idle)throw Error('Idle restarted')
+        return cover
+      }
+      try{
+        const frames=id=>Array.from({length:11},()=>frame(id))
+        frames('01')
+        const close=frames('99'),open=frames('01')
+        frame('99')
+        frame('99')
+        const before=frame('99'),after=frame('01',0)
+        const back=frames('01')
+        return {close,open,before,after,back}
+      }finally{
+        delete performance.now
+        duty.renderer.drawSkeleton=draw
+        duty.resize()
+      }
+    }""",role)
+    for values in (samples['close'],samples['open'][::-1]):
+        assert min(values)<.15 and max(values)>.99 and values==sorted(values),(role,values)
+        assert len([v for v in values if .01<v<.99])>=3,(role,values)
+    assert 0<samples['before']<1 and abs(samples['before']-samples['after'])<.02,(role,samples)
+    assert samples['back'][-1]==0,(role,samples)
+    probe.emulate_media(reduced_motion='reduce')
+    probe.wait_for_function('duty.paused')
+    assert probe.evaluate("""role=>{
+        settings[role==='arona'?'fixedArona':'fixedPlana']='99'
+        duty.resize()
+        return !!duty.skeleton.findSlot('R_Eye_Cover_01').attachment&&!duty.frame
+    }""",role)
+    probe.emulate_media(reduced_motion='no-preference')
+    probe.wait_for_function('!duty.paused')
 
 
 def check_expression_models(probe,role):
@@ -474,38 +528,44 @@ def check_expression_models(probe,role):
       const bounds=duty.canvas.getBoundingClientRect()
       const signature=()=>[slot.attachment.name,...mouthScale(),duty.skeleton.findSlot('R_Eye_01').attachment?.name]
       const errors=[]
+      let now=performance.now()
+      performance.now=()=>now
+      function advance(count=1){
+        for(let i=0;i<count;i++){now+=80;duty.resize()}
+      }
       settings.expressionMode='fixed'
       duty.state.timeScale=1
       for(const id of ids){
         settings[key]=id
-        for(let i=0;i<4;i++)duty.resize()
+        advance(4)
         duty.state.timeScale=0
         const actual=duty.state.getCurrent(3)?.animation.name
         if(actual!==id||duty.canvas.dataset.expression!==id)errors.push([id,'expression',actual])
         const rest=signature()
         levels[role]=.23
-        duty.resize()
+        advance()
         const small=mouthSize()
         levels[role]=.96
-        duty.resize()
+        advance()
         const large=mouthSize()
         const vertical=large.height-small.height
         if(!(vertical>1&&Math.abs(large.width-small.width)<vertical*.45))errors.push([id,'mouth',small,large])
         levels[role]=0
-        for(let i=0;i<3;i++)duty.resize()
+        advance(3)
         const closed=role==='arona'?[1,6,7,8,10]:[1,2,3,5,6,9,10,11]
         if(!closed.includes(Number(slot.attachment.name.slice(-2))))errors.push([id,'silence',slot.attachment.name])
         levels[role]=null
-        duty.resize()
+        advance()
         if(String(signature())!==String(rest))errors.push([id,'restore',rest,signature()])
         const box=duty.canvas.getBoundingClientRect()
         if(box.width!==bounds.width||box.height!==bounds.height||box.x!==bounds.x||box.y!==bounds.y)errors.push([id,'box'])
         duty.state.timeScale=1
       }
       settings.expressionMode='off'
-      for(let i=0;i<5;i++)duty.resize()
+      advance(5)
       if(duty.state.getCurrent(3)||duty.canvas.dataset.expression)errors.push(['track not cleared'])
       settings.expressionMode='natural'
+      delete performance.now
       duty.resize()
       return errors
     }""",role)
@@ -513,9 +573,10 @@ def check_expression_models(probe,role):
     probe.evaluate("""role=>{
       settings.expressionMode='fixed'
       settings[role==='arona'?'fixedArona':'fixedPlana']='01'
-      for(let i=0;i<6;i++)duty.resize()
+      duty.resize()
       window.faceSlots=()=>duty.skeleton.slots.filter(s=>/Eye_Cover|Eyebrows|Mouth|Mouse|Flush|halo_normal/i.test(s.data.name)).map(s=>s.attachment?.name)
     }""",role)
+    probe.wait_for_function('!duty.blend')
     rest=probe.evaluate('faceSlots()')
     box=probe.locator('#sk-duty').bounding_box()
     probe.mouse.move(box['x']+box['width']*.52,box['y']+box['height']*.23)

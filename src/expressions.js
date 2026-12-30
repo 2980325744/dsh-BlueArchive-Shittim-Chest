@@ -206,22 +206,11 @@ function characterReactions(view,settings,reduced,hit){
  }
  function update(){
   const face=select(performance.now())
-  const id=face?.id
   if(canvas.dataset.reaction!==face?.type){
    if(face)canvas.dataset.reaction=face.type
    else delete canvas.dataset.reaction
   }
-  const code=id||(settings.expressionMode==='off'?null:'01')
-  if((canvas.dataset.expression||null)===code)return
-  if(!code){
-   delete canvas.dataset.expression
-   view.state.clearTrack(3)
-   view.skeleton.setToSetupPose()
-   return
-  }
-  const track=view.state.setAnimation(3,code,true)
-  track.mixDuration=canvas.dataset.expression&&!reduced.matches?.18:0
-  canvas.dataset.expression=code
+  return face?.id||(settings.expressionMode==='off'?null:'01')
  }
  return {update,speech,tap,startPat,endPat,startDrag,endDrag}
 }
