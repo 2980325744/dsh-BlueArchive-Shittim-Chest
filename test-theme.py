@@ -909,6 +909,8 @@ def check_expression_rules(browser):
     assert run("behavior.speech('playing','31');tick(20)")=='tap'
     assert run("tick(1001)")=='voice'
     assert run("behavior.speech('end','31');[tick(599),tick(2)]")==['voice','rest']
+    assert run("settings.expressionMode='fixed';behavior.tap(false,false)")==False
+    run("settings.expressionMode='natural'")
     assert run("settings.expressionAuto=false;tick(180001)")=='rest'
     assert run("move(22,0);tick(1000)")=='rest'
     assert run("shake(80).at(-1)")=='dizzy'

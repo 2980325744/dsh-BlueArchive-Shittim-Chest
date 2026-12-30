@@ -127,7 +127,7 @@ function characterReactions(view,settings,reduced,hit){
  document.addEventListener('visibilitychange',cancel,{signal})
  reduced.addEventListener('change',cancel,{signal})
  function tap(body,allowVoice=true){
-  if(!natural())return true
+  if(!natural())return allowVoice
   const now=performance.now()
   activity()
   if(!allowVoice)return false

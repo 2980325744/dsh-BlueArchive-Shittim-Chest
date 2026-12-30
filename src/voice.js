@@ -6,7 +6,7 @@ function classroomVoice(voices,state){
  const speaker=document.createElement('b'),text=document.createElement('span')
  subtitle.append(speaker,text)
  const last=new Map(),envelopes=new Map(),reduced=matchMedia('(prefers-reduced-motion: reduce)')
- let room,dutyRoom,lines,audio,idleTimer,captionTimer,pending=false,interval,greeting,spoken,decoder
+ let room,dutyRoom,lines,audio,idleTimer,captionTimer,pending=false,interval,greeting,spoken,decoder,replyRole=null
  function available(){
   return state.enabled&&state.voice&&(room?.canvas?.isConnected||dutyRoom?.canvas?.isConnected)&&!document.hidden&&!document.getElementById('sk-start')
  }
@@ -21,6 +21,7 @@ function classroomVoice(voices,state){
   clearTimeout(captionTimer)
   idleTimer=null
   greeting=null
+  replyRole=null
   speech('stop')
   spoken=null
   document.removeEventListener('click',retry)
@@ -110,6 +111,7 @@ function classroomVoice(voices,state){
     speech('end')
     audio=null
     spoken=null
+    replyRole=null
     dutyRoom?.resize?.()
     if(greeting){play(greeting);return}
     if(queue.length){subtitle.remove();next();return}
@@ -181,10 +183,11 @@ function classroomVoice(voices,state){
  }
  function reply(role){
   play(voices.foreground[role].reply)
+  if(audio)replyRole=role
  }
  function canReply(role){
   if(!audio||audio.ended)return true
-  return (spoken?.startsWith('NP0035_')?'plana':'arona')!==role
+  return replyRole!==role
  }
  function back(){
   stop()
