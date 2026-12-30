@@ -235,10 +235,11 @@ function characterReactions(view,settings,reduced,hit){
  },{signal})
  document.addEventListener('visibilitychange',cancel,{signal})
  reduced.addEventListener('change',cancel,{signal})
- function tap(body){
+ function tap(body,allowVoice=true){
   if(!natural())return true
   const now=performance.now()
   activity()
+  if(!allowVoice)return false
   if(body&&now>=repeatAfter){
    taps.push(now)
    while(now-taps[0]>2000)taps.shift()
@@ -666,7 +667,8 @@ function classroom(models,voice,settings={},savePosition=()=>{}){
   },{signal,capture:true})
  }
  function reply(view,body=false){
-  if(view.reactions?.tap(body)!==false)voice.reply(view.role)
+  const allow=voice.canReply?.(view.role)!==false
+  if(view.reactions?.tap(body,allow)!==false)voice.reply(view.role)
  }
  function pressCharacter(view,e){
   if(!view.canvas.dataset.ready||view.canvas.hidden||view.release)return false
@@ -1702,11 +1704,15 @@ function classroomVoice(voices,state){
  function reply(role){
   play(voices.foreground[role].reply)
  }
+ function canReply(role){
+  if(!audio||audio.ended)return true
+  return (spoken?.startsWith('NP0035_')?'plana':'arona')!==role
+ }
  function back(){
   stop()
   idle()
  }
- return {enter,leave,wake,greet,reply,back,refresh,setDuty,mouth}
+ return {enter,leave,wake,greet,reply,canReply,back,refresh,setDuty,mouth}
 }
 
 function mount(ctx,React,css,images,models,voices){

@@ -182,9 +182,13 @@ function classroomVoice(voices,state){
  function reply(role){
   play(voices.foreground[role].reply)
  }
+ function canReply(role){
+  if(!audio||audio.ended)return true
+  return (spoken?.startsWith('NP0035_')?'plana':'arona')!==role
+ }
  function back(){
   stop()
   idle()
  }
- return {enter,leave,wake,greet,reply,back,refresh,setDuty,mouth}
+ return {enter,leave,wake,greet,reply,canReply,back,refresh,setDuty,mouth}
 }

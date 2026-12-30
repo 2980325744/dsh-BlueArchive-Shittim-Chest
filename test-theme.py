@@ -1417,9 +1417,11 @@ with sync_playwright() as p:
         page.mouse.click(box['x']+box['width']/2,box['y']+box['height']/2)
     click_front()
     first=check_caption('NP0035_Work_Talk_')
+    first_expression=front.get_attribute('data-expression')
     click_front()
-    page.wait_for_function('id=>document.querySelector("#sk-subtitle")?.dataset.voice!==id',arg=first,timeout=2000)
-    assert check_caption('NP0035_Work_Talk_')!=first
+    page.wait_for_timeout(120)
+    assert page.locator('#sk-subtitle').get_attribute('data-voice')==first
+    assert front.get_attribute('data-expression')==first_expression
     set_option('subtitles',False)
     assert page.locator('#sk-subtitle').count()==0
     set_option('subtitles',True)

@@ -126,10 +126,11 @@ function characterReactions(view,settings,reduced,hit){
  },{signal})
  document.addEventListener('visibilitychange',cancel,{signal})
  reduced.addEventListener('change',cancel,{signal})
- function tap(body){
+ function tap(body,allowVoice=true){
   if(!natural())return true
   const now=performance.now()
   activity()
+  if(!allowVoice)return false
   if(body&&now>=repeatAfter){
    taps.push(now)
    while(now-taps[0]>2000)taps.shift()

@@ -214,7 +214,8 @@ function classroom(models,voice,settings={},savePosition=()=>{}){
   },{signal,capture:true})
  }
  function reply(view,body=false){
-  if(view.reactions?.tap(body)!==false)voice.reply(view.role)
+  const allow=voice.canReply?.(view.role)!==false
+  if(view.reactions?.tap(body,allow)!==false)voice.reply(view.role)
  }
  function pressCharacter(view,e){
   if(!view.canvas.dataset.ready||view.canvas.hidden||view.release)return false
