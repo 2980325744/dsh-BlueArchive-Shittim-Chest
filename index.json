@@ -6,7 +6,7 @@
  },
  "plugins": [
   {
-   "name": "dsh-shittim-local",
+   "name": "dsh-bluearchive-shittim-chest",
    "title": {
     "zh": "碧蓝档案·什亭之匣",
     "en": "Blue Archive · Shittim Chest"
@@ -17,39 +17,36 @@
    },
    "icon": "https://raw.githubusercontent.com/2980325744/dsh-BlueArchive-Shittim-Chest/main/icon.svg",
    "author": "2980325744",
-   "repository": { "url": "https://github.com/2980325744/dsh-BlueArchive-Shittim-Chest" },
+   "repository": {
+    "url": "https://github.com/2980325744/dsh-BlueArchive-Shittim-Chest"
+   },
    "metadata": {
-    "keywords": ["碧蓝档案", "蔚蓝档案", "什亭之匣", "阿罗娜", "普拉纳", "主题", "动态壁纸", "BlueArchive", "Arona", "Plana", "theme", "wallpaper"]
+    "keywords": [
+     "碧蓝档案",
+     "蔚蓝档案",
+     "什亭之匣",
+     "阿罗娜",
+     "普拉纳",
+     "主题",
+     "动态壁纸",
+     "BlueArchive",
+     "Arona",
+     "Plana",
+     "theme",
+     "wallpaper"
+    ]
    },
    "versions": [
     {
-     "version": "0.6.0",
-     "publishTimestamp": 1798552912,
-     "engines": { "dsh": "0.4.0-rc.1" },
+     "version": "0.6.1",
+     "publishTimestamp": 1798620316,
+     "engines": {
+      "dsh": "0.4.0-rc.1"
+     },
      "source": {
       "type": "git",
       "url": "https://github.com/2980325744/dsh-BlueArchive-Shittim-Chest",
-      "commit": "21fb61cd143c00b5bfcf5b20b72f95868409141e"
-     }
-    },
-    {
-     "version": "0.5.1",
-     "publishTimestamp": 1798485005,
-     "engines": { "dsh": "0.4.0-rc.1" },
-     "source": {
-      "type": "git",
-      "url": "https://github.com/2980325744/dsh-BlueArchive-Shittim-Chest",
-      "commit": "218f91dbc1a0668768dc0c17c44eb46b36ee91d2"
-     }
-    },
-    {
-     "version": "0.5.0",
-     "publishTimestamp": 1798481523,
-     "engines": { "dsh": "0.4.0-rc.1" },
-     "source": {
-      "type": "git",
-      "url": "https://github.com/2980325744/dsh-BlueArchive-Shittim-Chest",
-      "commit": "68aba981b36a87c11215b572682a368a34d76cfb"
+      "commit": "cecbed126b2547c5d7ab52d03dece5dcf416f19f"
      }
     }
    ]
