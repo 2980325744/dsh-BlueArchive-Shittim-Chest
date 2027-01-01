@@ -21,7 +21,7 @@ Blue Archive · Shittim Chest 为 DeepSeek Harness（DSH）带来随昼夜变化
 
 ## 安装与卸载
 
-适用于 Windows 版 DSH `0.4.0-rc.1` 及后续 `0.4.x` 版本。
+插件安装元信息不限制 DSH 版本，实际运行仍取决于 DSH 提供的插件接口。
 
 npm 包名现为 [dsh-bluearchive-shittim-chest](https://www.npmjs.com/package/dsh-bluearchive-shittim-chest)。如果安装过旧包 `dsh-shittim-local`，请先在 DSH 的 **插件 → 我的 → 已安装** 中卸载旧版，再安装新版，以免两个副本同时加载。
 

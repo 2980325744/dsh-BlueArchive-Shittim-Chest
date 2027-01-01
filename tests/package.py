@@ -1,6 +1,5 @@
 import json
 import re
-from subprocess import check_output
 from .shared import base
 
 
@@ -12,9 +11,8 @@ def check_project_assets():
     assert 'SHITTIM_' not in build+installer
     assert not re.search(r'\b[A-Za-z]:[/\\]',build+installer)
     assert r"'src\assets'" in installer
-    pattern=re.search(r"\$version -notmatch '([^']+)'",installer).group(1)
-    assert all(re.fullmatch(pattern,version) for version in ('0.4.0-rc.1','0.4.0-rc.2','0.4.0','0.4.1'))
-    assert all(not re.fullmatch(pattern,version) for version in ('0.4.0-rc.0','0.4.1-rc.1','0.5.0'))
+    assert '$version -notmatch' not in installer
+    assert 'Requires DSH ' not in installer
     assert (assets/'FX_TEX_Triangle_02_1.png').is_file()
     assert (assets/'voice.pak').read_bytes()[:4]==b'SLVP'
     for name in ('arona_spr','NP0035_spr','arona_workpage_daytime_2','arona_workpage_nighttime_2'):
@@ -36,10 +34,8 @@ def check_discovery_metadata():
     assert published['name']==package_name
     assert lock['name']==lock['packages']['']['name']==package_name
     assert manifest['version']==published['version']==lock['version']==lock['packages']['']['version']
-    assert manifest['engines']==published['engines']==lock['packages']['']['engines']
-    engine=published['engines']['dsh']
-    compatible=json.loads(check_output(['node','-e',"const semver=require('semver');console.log(JSON.stringify(['0.4.0-rc.1','0.4.0-rc.2','0.4.0','0.4.1','0.5.0'].map(version=>semver.satisfies(version,process.argv[1]))))",engine],cwd=base,text=True))
-    assert compatible==[True,True,True,True,False],(engine,compatible)
+    assert 'engines' not in manifest and 'engines' not in published and 'engines' not in lock['packages']['']
+    assert 'peerDependencies' not in manifest
     expected_keywords={'dsh-plugin','deepseek-harness','碧蓝档案','Blue Archive','BlueArchive','什亭之匣','Shittim Chest','阿罗娜','Arona','普拉纳','Plana','主题','动态壁纸','昼夜切换','theme'}
     assert expected_keywords.issubset(set(manifest.get('keywords',[]))), 'Plugin search keywords are incomplete'
     assert manifest['name']==package_name
@@ -71,7 +67,7 @@ def check_discovery_metadata():
     assert repo.replace('github.com','raw.githubusercontent.com')+'/main/index.json' in readme
     versions=entry['versions']
     assert len({v['version'] for v in versions})==len(versions)>0
-    assert versions[0]['engines']==manifest['engines']
+    assert 'engines' not in versions[0]
     for version in versions:
         source=version['source']
         assert source['type']=='git' and source['url']==repo
