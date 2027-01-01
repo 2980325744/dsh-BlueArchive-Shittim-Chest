@@ -1,4 +1,4 @@
-# 碧蓝档案·什亭之匣 0.6.2
+# 碧蓝档案·什亭之匣 0.6.3
 
 Blue Archive · Shittim Chest 为 DeepSeek Harness（DSH）带来随昼夜变化的教室背景。点击阿罗娜（Arona）或普拉纳（Plana），她会来到输入框旁，播放登场动作和日语语音。
 
@@ -52,10 +52,10 @@ npm 包名现为 [dsh-bluearchive-shittim-chest](https://www.npmjs.com/package/d
 
 通过上面的 GitHub 地址直接安装时，DSH 不会显示版本升级按钮。更新时请卸载后重新添加同一地址。
 
-也可以使用命令行安装：
+将 DSH CLI 加入 PATH 后，也可以使用命令行安装：
 
 ```powershell
-& 'D:\deepseek\resources\runtime\cli\bin\dsh.cmd' plugin --profile desktop add "github:2980325744/dsh-BlueArchive-Shittim-Chest"
+dsh.cmd plugin --profile desktop add "github:2980325744/dsh-BlueArchive-Shittim-Chest"
 ```
 
 </details>
@@ -66,6 +66,8 @@ npm 包名现为 [dsh-bluearchive-shittim-chest](https://www.npmjs.com/package/d
 <summary>使用本地安装脚本</summary>
 
 本地构建后，从系统托盘完全退出 DSH，双击 `安装.cmd`，再打开 DSH。卸载时同样先退出 DSH，双击 `卸载.cmd`，再打开 DSH。
+
+构建素材全部包含在项目的 `src/assets/` 中，无需配置外部壁纸目录。安装脚本从 PATH 或 Windows 安装信息中查找 DSH，也可通过 `-DshPath` 指定 DSH CLI。
 
 </details>
 

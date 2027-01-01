@@ -16,7 +16,7 @@
 在项目根目录打开 PowerShell，按以下步骤操作。
 
 1. 运行 `npm ci`，按锁文件安装 Node.js 依赖。
-2. 如果 `build.mjs` 中的默认壁纸路径不可用，执行 `$env:SHITTIM_WALLPAPER = 'D:\壁纸目录'`，将路径替换为存放 Spine 素材的 `assets/` 目录的上一级目录。如需更换 `src/assets/` 中的 PNG 图片目录，单独设置 `SHITTIM_ASSETS`。
+2. 构建素材全部位于项目的 `src/assets/`，其中 Spine 模型和纹理放在 `spine/`，角色语音包为 `voice.pak`。无需配置外部素材目录。
 3. 运行 `node build.mjs`，将插件生成到 `dist/`。
 4. 在 DSH 中试用时，先从系统托盘完全退出 DSH，运行 `.\安装.cmd`，再重新打开 DSH。安装脚本会单独构建插件到本地插件目录。按 Alt+Shift+M 打开主题设置。
 

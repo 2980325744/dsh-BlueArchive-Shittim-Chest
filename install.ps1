@@ -1,6 +1,16 @@
-param([switch]$Remove)
+param([switch]$Remove,[string]$DshPath)
 $ErrorActionPreference='Stop'
-$dsh='D:\deepseek\resources\runtime\cli\bin\dsh.cmd'
+$dsh=$DshPath
+if(!$dsh){
+    $command=Get-Command dsh.cmd -ErrorAction SilentlyContinue
+    if($command){$dsh=$command.Source}
+}
+if(!$dsh){
+    $installation=Get-ItemProperty 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Uninstall\*','HKLM:\Software\Microsoft\Windows\CurrentVersion\Uninstall\*','HKLM:\Software\WOW6432Node\Microsoft\Windows\CurrentVersion\Uninstall\*' -ErrorAction SilentlyContinue |
+        Where-Object {$_.DisplayName -eq 'DeepSeek Harness' -and $_.InstallLocation} | Select-Object -First 1
+    if($installation){$dsh=Join-Path $installation.InstallLocation 'resources\runtime\cli\bin\dsh.cmd'}
+}
+if(!$dsh -or !(Test-Path -LiteralPath $dsh -PathType Leaf)){throw 'DSH CLI not found. Add dsh.cmd to PATH or pass -DshPath.'}
 $base=if($env:DSH_HOME){$env:DSH_HOME}else{Join-Path $HOME '.dsh'}
 $dest=Join-Path $base 'local-plugins\dsh-bluearchive-shittim-chest'
 if($Remove){
@@ -45,8 +55,8 @@ if(Test-Path -LiteralPath $dest){
     $obsoleteCursorLicense=Join-Path $dest 'CURSORS-LICENSE.txt'
     if(Test-Path -LiteralPath $obsoleteCursorLicense -PathType Leaf){Remove-Item -LiteralPath $obsoleteCursorLicense -Force}
 }
-$wallpaper=if($env:SHITTIM_WALLPAPER){$env:SHITTIM_WALLPAPER}else{'D:\AnimeLogon\Library\wallpapers\babef41b6293319d'}
-if((Test-Path "$PSScriptRoot\node_modules\sharp") -and (Test-Path "$wallpaper\assets") -and (Get-Command node -ErrorAction SilentlyContinue)){
+$assets=Join-Path $PSScriptRoot 'src\assets'
+if((Test-Path "$PSScriptRoot\node_modules\sharp") -and (Test-Path -LiteralPath $assets -PathType Container) -and (Get-Command node -ErrorAction SilentlyContinue)){
     & node "$PSScriptRoot\build.mjs" $dest
     if($LASTEXITCODE){throw 'Build failed'}
 }else{

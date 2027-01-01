@@ -7,7 +7,7 @@ import {readFileSync as read,writeFileSync as write,mkdirSync,unlinkSync} from '
 import {join,dirname} from 'node:path'
 import {fileURLToPath} from 'node:url'
 const root=dirname(fileURLToPath(import.meta.url)),out=process.argv[2]||join(root,'dist')
-const source=join(root,'src'),assets=process.env.SHITTIM_ASSETS||join(source,'assets')
+const source=join(root,'src'),assets=join(source,'assets')
 const data=(path,mime)=>'data:image/'+mime+';base64,'+read(path).toString('base64')
 const images=['room-day_1-2560x1440','room-night_1-2560x1440','enter_splash_day','enter_splash']
 const boot=read(join(source,'boot.js'),'utf8')
@@ -98,8 +98,7 @@ for(const [lang,title,summary] of [
 }
 write(join(out,'icon.svg'),read(join(source,'icon.svg')))
 write(join(out,'cordis.patch.yml'),'- insert:\n    - id: dsh-bluearchive-shittim-chest\n      name: dsh-bluearchive-shittim-chest\n')
-const wallpaper=process.env.SHITTIM_WALLPAPER||'D:/AnimeLogon/Library/wallpapers/babef41b6293319d'
-const pathFor=name=>join(wallpaper,'assets',name)
+const pathFor=name=>join(assets,'spine',name)
 const webp=async(file,width)=>'data:image/webp;base64,'+(await sharp(file).resize({width,withoutEnlargement:true}).webp({quality:92,alphaQuality:100}).toBuffer()).toString('base64')
 const bootImages=await Promise.all(images.slice(2).map(n=>webp(join(assets,n+'.png'),960)))
 const injections=[
@@ -131,7 +130,7 @@ const roomScenes={
   ['01-11','独坐与探头',42,2]
  ]
 }
-const models={triangle:data(pathFor('FX_TEX_Triangle_02_1.png'),'png')}
+const models={triangle:data(join(assets,'FX_TEX_Triangle_02_1.png'),'png')}
 for(const sky of ['day','night']){
  const name='arona_workpage_'+sky+'time_2'
  const atlas=read(pathFor(name+'.atlas'),'utf8')
@@ -147,7 +146,7 @@ const planaName='NP0035_spr',planaAtlas=read(pathFor(planaName+'.atlas'),'utf8')
 models.plana={atlas:planaAtlas,pages:await Promise.all(new TextureAtlas(planaAtlas).pages.map(p=>webp(pathFor(p.name),Math.round(p.width)))),binary:read(pathFor(planaName+'.skel')).toString('base64')}
 const aronaName='arona_spr',aronaAtlas=read(pathFor(aronaName+'.atlas'),'utf8')
 models.arona={atlas:aronaAtlas,pages:await Promise.all(new TextureAtlas(aronaAtlas).pages.map(p=>webp(pathFor(p.name),Math.round(p.width)))),binary:read(pathFor(aronaName+'.skel')).toString('base64')}
-const voiceFile=read(pathFor('voice.pak'))
+const voiceFile=read(join(assets,'voice.pak'))
 if(voiceFile.toString('ascii',0,4)!=='SLVP')throw new Error('Unsupported voice pack')
 const voiceCount=voiceFile.readUInt32LE(8),voiceTable=176,voiceDataStart=voiceTable+voiceCount*56
 const voices={ja:{},subtitles,foreground,rooms,expressions}
@@ -168,7 +167,7 @@ const runtime=await build({stdin:{contents:'export * from "@esotericsoftware/spi
 const pictures={
  day:await webp(join(assets,'enter_splash_day.png'),1920),
  night:await webp(join(assets,'enter_splash.png'),1920),
- icon:data(pathFor('Tran_Shitim_Icon.png'),'png')
+ icon:data(join(assets,'Tran_Shitim_Icon.png'),'png')
 }
 write(join(out,'SPINE-LICENSE.txt'),read(join(root,'node_modules/@esotericsoftware/spine-webgl/LICENSE')))
 write(join(out,'CURSORS-LICENSE.txt'),read(join(cursorDir,'LICENSE'),'utf8'))

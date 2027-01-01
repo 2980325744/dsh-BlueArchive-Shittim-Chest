@@ -11,6 +11,23 @@ base=Path(__file__).resolve().parent
 out=Path(gettempdir())
 errors=[]
 
+def check_project_assets():
+    assets=base/'src/assets'
+    build=(base/'build.mjs').read_text(encoding='utf8')
+    installer=(base/'install.ps1').read_text(encoding='utf8')
+    assert "assets=join(source,'assets')" in build
+    assert 'SHITTIM_' not in build+installer
+    assert not re.search(r'\b[A-Za-z]:[/\\]',build+installer)
+    for name in ('FX_TEX_Triangle_02_1.png','Tran_Shitim_Icon.png','voice.pak'):
+        assert (assets/name).is_file(),name
+    for name in ('arona_spr','NP0035_spr','arona_workpage_daytime_2','arona_workpage_nighttime_2'):
+        atlas=assets/'spine'/f'{name}.atlas'
+        assert atlas.is_file() and atlas.with_suffix('.skel').is_file()
+        pages=re.findall(r'(?m)^([^\s].*\.png)\s*$',atlas.read_text(encoding='utf8'))
+        assert pages
+        for page in pages:
+            assert (atlas.parent/page.strip()).is_file(),page
+
 def check_discovery_metadata():
     package=base/'dist'
     manifest=json.loads((package/'package.json').read_text(encoding='utf8'))
@@ -19,7 +36,7 @@ def check_discovery_metadata():
     package_name='dsh-bluearchive-shittim-chest'
     assert published['name']==package_name
     assert lock['name']==lock['packages']['']['name']==package_name
-    assert published['version']=='0.6.2'
+    assert published['version']=='0.6.3'
     assert manifest['version']==published['version']==lock['version']==lock['packages']['']['version']
     expected_keywords={'dsh-plugin','deepseek-harness','碧蓝档案','Blue Archive','BlueArchive','什亭之匣','Shittim Chest','阿罗娜','Arona','普拉纳','Plana','主题','动态壁纸','昼夜切换','theme'}
     assert expected_keywords.issubset(set(manifest.get('keywords',[]))), 'Plugin search keywords are incomplete'
@@ -1047,6 +1064,7 @@ def check_expression_gallery(browser):
     page.close()
 
 
+check_project_assets()
 check_discovery_metadata()
 check_overviews()
 with sync_playwright() as p:
