@@ -47,7 +47,8 @@ if($Remove){
     Write-Output 'Shittim removed. Restart DeepSeek Harness.'
     exit
 }
-if((& $dsh -V | Out-String).Trim() -ne '0.4.0-rc.1'){throw 'Requires DSH 0.4.0-rc.1'}
+$version=(& $dsh -V | Out-String).Trim()
+if($version -notmatch '^0\.4\.(?:\d+|0-rc\.[1-9]\d*)$'){throw 'Requires DSH ^0.4.0-rc.1'}
 if((Test-Path -LiteralPath $dest) -and !(Test-Path -LiteralPath "$dest\package.json")){throw 'Target directory already exists'}
 $package=Join-Path $PSScriptRoot 'dist'
 if(Test-Path -LiteralPath $dest){

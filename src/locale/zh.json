@@ -1,0 +1,469 @@
+{
+  "meta": {
+    "title": "碧蓝档案·什亭之匣",
+    "description": "碧蓝档案（Blue Archive）什亭之匣主题，为 DeepSeek Harness（DSH）添加阿罗娜（Arona）与普拉纳（Plana）互动角色、昼夜教室、动态壁纸和启动画面。新会话与常规工作区可分别设置背景。",
+    "detail": "overview.zh.md"
+  },
+  "ui": {
+    "home": "新会话背景",
+    "workspace": "常规工作区背景",
+    "saveOk": "已自动保存",
+    "saveFail": "仅本次生效，无法保存",
+    "emptyScene": "关闭角色",
+    "randomScene": "随机场景",
+    "palette": "配色",
+    "scene": "场景",
+    "modes": {
+      "dynamic": "动态教室",
+      "static": "静态教室",
+      "native": "原生背景"
+    },
+    "enabled": "启用主题",
+    "sky": "昼夜模式",
+    "auto": "跟随时间",
+    "day": "白天",
+    "night": "夜晚",
+    "skyHelp": "06:00 切换白天，18:00 进入黄昏，21:00 切换夜晚。",
+    "motion": "新会话水波纹",
+    "workspaceDuty": "工作区值日生",
+    "dutyRoles": {
+      "daily": "每日随机",
+      "off": "关闭"
+    },
+    "dutySize": "值日生大小",
+    "gaze": "角色视线跟随鼠标",
+    "workspaceWater": "工作区水波纹",
+    "dragHelp": "长按值日生或前景角色的身体，光标变化后拖动。",
+    "resetPosition": "重置位置",
+    "dailyHelp": "每日随机按本地日期更换值日生。两处角色的位置分别保存。",
+    "sceneHelp": "随机场景在进入新会话时更换。水波纹仅显示在教室水面上，系统开启「减少动态效果」时暂停。",
+    "clock": "时钟",
+    "date": "日期",
+    "sidebar": "左侧栏",
+    "sidebarHelp": "按 Alt + Shift + B 可随时恢复或隐藏左侧栏。",
+    "expressionMode": "表情模式",
+    "natural": "自然互动",
+    "fixed": "固定表情",
+    "expressionAuto": "低频停留与待机表情",
+    "expressionHelp": "自然互动时，轻点、连点和摸头会有不同回应。快速来回晃动鼠标可触发眩晕。",
+    "voiceSubtitle": "语音与字幕",
+    "voice": "日语语音",
+    "voiceLipsync": "语音口型同步",
+    "subtitles": "显示中文字幕",
+    "subtitleStyle": "字幕背景",
+    "semi": "半透明",
+    "transparent": "透明",
+    "sceneVoice": "场景入场与待机语音",
+    "voiceIdle": "待机语音间隔",
+    "voiceIdleOptions": {
+      "0": "关闭",
+      "15": "15 秒",
+      "30": "30 秒",
+      "60": "1 分钟",
+      "120": "2 分钟",
+      "300": "5 分钟",
+      "600": "10 分钟"
+    },
+    "voiceHelp": "点击角色唤醒她。站定后，轻点可听应答，按住头部左右拖动可以摸头。",
+    "cursor": "光标",
+    "cursorEnabled": "启用配套光标",
+    "cursorStyle": "样式",
+    "cursorStyles": {
+      "regular": "Blue Archive 普通版",
+      "millennium": "Millennium 千年版"
+    },
+    "cursorSize": "大小",
+    "cursorSizes": {
+      "small": "小（24 px）",
+      "normal": "标准（32 px）",
+      "large": "大（40 px）",
+      "extra": "特大（48 px）"
+    },
+    "loading": "载入动画",
+    "intro": "首次打开 DSH 时播放",
+    "loadingStyle": "动画样式",
+    "loadingOptions": {
+      "classic": "光环流转",
+      "quick": "快速淡入淡出"
+    },
+    "previewDay": "预览白天",
+    "previewNight": "预览夜晚",
+    "loadingHelp": "点击画面或按 Esc 跳过。按 Alt + Shift + S 重播当前动画。",
+    "reset": "恢复默认",
+    "chooseRole": "选择角色",
+    "closeGallery": "关闭表情预览",
+    "pin": "设为固定表情",
+    "restoreNatural": "恢复自然互动",
+    "expressionSearch": "搜索名称或编号",
+    "expressionSearchAria": "搜索表情名称或编号",
+    "expressionCategory": "表情分类",
+    "allCategories": "全部分类",
+    "expressionList": "表情列表",
+    "expressionInfo": "支持口型同步",
+    "expressionDuplicate": "00 同款",
+    "noMatches": "没有匹配的表情",
+    "expressionPreview": "{name}表情预览",
+    "previewUnavailable": "暂时无法显示预览",
+    "galleryError": "什亭之匣 · 表情预览不可用",
+    "dutyError": "什亭之匣 · 工作区值日生不可用",
+    "foregroundError": "什亭之匣 · 角色前景不可用",
+    "staticSceneError": "什亭之匣 · 使用静态教室",
+    "off": "关闭",
+    "interface": "界面显示",
+    "expressionTitle": "角色表情",
+    "palettes": {
+      "day": {
+        "ocean": "晴空蓝",
+        "mint": "薄荷绿",
+        "peach": "朝霞粉"
+      },
+      "night": {
+        "deep": "深海蓝",
+        "violet": "星云紫",
+        "tide": "潮汐青"
+      }
+    },
+    "expressionGallery": "预览与固定表情",
+    "expressionCount": "{name} {count} 套",
+    "dutyLabel": "{name}值日生。点击听应答，按住头部摸头，长按身体拖动。",
+    "webglUnavailable": "WebGL 不可用",
+    "webglLost": "WebGL 上下文已丢失"
+  },
+  "characterNames": {
+    "arona": "阿罗娜",
+    "plana": "普拉纳"
+  },
+  "sceneTitles": {
+    "day": {
+      "00": "课桌午睡",
+      "01": "窗边远眺",
+      "02": "桌上小憩",
+      "03": "浇花时光",
+      "11": "普拉纳独坐",
+      "extra": "普拉纳探头",
+      "00-11": "午睡与独坐",
+      "00-12": "午睡与探头"
+    },
+    "night": {
+      "00": "普拉纳回眸",
+      "01": "普拉纳独坐",
+      "02": "普拉纳撑伞",
+      "03": "一起看星星",
+      "11": "阿罗娜探头",
+      "extra": "一起看花盆",
+      "01-11": "独坐与探头"
+    }
+  },
+  "expressions": {
+    "arona": {
+      "01": {
+        "name": "微笑",
+        "category": "日常"
+      },
+      "02": {
+        "name": "好奇",
+        "category": "日常"
+      },
+      "03": {
+        "name": "眯眼笑",
+        "category": "开心"
+      },
+      "04": {
+        "name": "吓一跳",
+        "category": "惊讶"
+      },
+      "05": {
+        "name": "生气",
+        "category": "生气"
+      },
+      "06": {
+        "name": "气红脸",
+        "category": "生气"
+      },
+      "07": {
+        "name": "紧张",
+        "category": "困扰"
+      },
+      "08": {
+        "name": "慌张",
+        "category": "困扰"
+      },
+      "09": {
+        "name": "苦笑",
+        "category": "困扰"
+      },
+      "10": {
+        "name": "叹气",
+        "category": "困扰"
+      },
+      "11": {
+        "name": "心花怒放",
+        "category": "开心"
+      },
+      "12": {
+        "name": "欢呼",
+        "category": "开心"
+      },
+      "13": {
+        "name": "得意",
+        "category": "开心"
+      },
+      "14": {
+        "name": "鼓脸",
+        "category": "生气"
+      },
+      "15": {
+        "name": "担心",
+        "category": "困扰"
+      },
+      "16": {
+        "name": "害羞",
+        "category": "害羞"
+      },
+      "17": {
+        "name": "晕乎乎",
+        "category": "特别"
+      },
+      "18": {
+        "name": "难为情",
+        "category": "害羞"
+      },
+      "19": {
+        "name": "脸红",
+        "category": "害羞"
+      },
+      "20": {
+        "name": "开朗",
+        "category": "开心"
+      },
+      "21": {
+        "name": "心动",
+        "category": "开心"
+      },
+      "22": {
+        "name": "星星眼",
+        "category": "特别"
+      },
+      "23": {
+        "name": "陶醉",
+        "category": "开心"
+      },
+      "24": {
+        "name": "嘀咕",
+        "category": "日常"
+      },
+      "25": {
+        "name": "惊喜",
+        "category": "惊讶"
+      },
+      "26": {
+        "name": "半信半疑",
+        "category": "困扰"
+      },
+      "27": {
+        "name": "委屈",
+        "category": "困扰"
+      },
+      "28": {
+        "name": "愣住",
+        "category": "惊讶"
+      },
+      "29": {
+        "name": "眩晕",
+        "category": "特别"
+      },
+      "30": {
+        "name": "眼冒金星",
+        "category": "特别"
+      },
+      "31": {
+        "name": "浅笑",
+        "category": "日常"
+      },
+      "32": {
+        "name": "灿烂笑容",
+        "category": "开心"
+      },
+      "99": {
+        "name": "安静闭眼",
+        "category": "日常"
+      }
+    },
+    "plana": {
+      "00": {
+        "name": "沉静",
+        "category": "日常"
+      },
+      "01": {
+        "name": "平静",
+        "category": "日常"
+      },
+      "02": {
+        "name": "倾听",
+        "category": "日常"
+      },
+      "03": {
+        "name": "微笑",
+        "category": "开心"
+      },
+      "04": {
+        "name": "无奈",
+        "category": "困扰"
+      },
+      "05": {
+        "name": "抗议",
+        "category": "生气"
+      },
+      "06": {
+        "name": "疑惑",
+        "category": "困扰"
+      },
+      "07": {
+        "name": "意外",
+        "category": "惊讶"
+      },
+      "08": {
+        "name": "好奇",
+        "category": "惊讶"
+      },
+      "09": {
+        "name": "星星眼",
+        "category": "特别"
+      },
+      "10": {
+        "name": "生气",
+        "category": "生气"
+      },
+      "11": {
+        "name": "不满",
+        "category": "生气"
+      },
+      "12": {
+        "name": "为难",
+        "category": "困扰"
+      },
+      "13": {
+        "name": "眩晕",
+        "category": "特别"
+      },
+      "14": {
+        "name": "害羞",
+        "category": "害羞"
+      },
+      "15": {
+        "name": "浅笑",
+        "category": "开心"
+      },
+      "16": {
+        "name": "眯眼笑",
+        "category": "开心"
+      },
+      "17": {
+        "name": "心动",
+        "category": "害羞"
+      },
+      "18": {
+        "name": "脸红",
+        "category": "害羞"
+      },
+      "19": {
+        "name": "严肃",
+        "category": "生气"
+      },
+      "20": {
+        "name": "苦笑",
+        "category": "困扰"
+      },
+      "99": {
+        "name": "安静闭眼",
+        "category": "日常"
+      }
+    }
+  },
+  "subtitles": {
+    "Arona_Default_TTS": "老师！",
+    "NP0035_Default_TTS": "老师。",
+    "Arona_Work_In_1": "我等您很久啦！",
+    "Arona_Work_In_2": "来，该处理工作了！",
+    "Arona_Work_In_3": "您想先从哪件事开始做起呢，老师？",
+    "Arona_Work_In_4": "我会帮老师一起处理工作的！",
+    "Arona_Work_Talk_1": "老师可以在这里处理各种工作哦！",
+    "Arona_Work_Talk_2": "选择您想处理的工作吧。我会在一旁帮您的！",
+    "Arona_Work_Talk_3": "还有那么多工作要处理啊。大人可真辛苦。",
+    "Arona_Work_Talk_4": "还有很多事情需要处理哦。加油吧！",
+    "Arona_Work_Talk_5": "偶尔也要为自己的健康着想哦。老师，我会很担心的！",
+    "Arona_Work_Talk_6": "哇……还有这么多工作需要处理啊。",
+    "Arona_Work_Talk_7_1": "来，加油吧！老师！",
+    "NP0035_Work_In_1_1": "确认连接。",
+    "NP0035_Work_In_1_2": "等您很久了。",
+    "NP0035_Work_In_2": "该工作了。",
+    "NP0035_Work_In_3": "您要做哪些工作呢，老师？",
+    "NP0035_Work_In_4": "正在待命。需要解决的任务还有很多。",
+    "NP0035_Work_Talk_1": "老师可以在这里处理各种各样的工作。",
+    "NP0035_Work_Talk_2": "请选择您需要执行的工作。",
+    "NP0035_Work_Talk_3": "这些是需要解决的工作。那就拜托您了。",
+    "NP0035_Work_Talk_4": "混乱。该行动无法理解。请不要戳我。会出现故障。",
+    "NP0035_Work_Talk_5": "我明白了。老师现在无事可做，很无聊。",
+    "Arona_Work_Sleep_In_1": "唔，草莓牛奶……嘿嘿嘿。",
+    "Arona_Work_Sleep_In_2": "我吃不下那么多了……",
+    "Arona_Work_Sleep_Talk_1": "……唔嘿，老师你真是的～",
+    "Arona_Work_Sleep_Talk_2": "……唔嘿嘿嘿嘿。",
+    "Arona_Work_Sleep_Talk_3": "唔唔。",
+    "Arona_Work_Sleep_Talk_4": "我才没有打瞌睡呢……唔唔。",
+    "Arona_Work_Sleep_Talk_5": "唔嘻，喵……",
+    "Arona_Work_Sleep_Talk_6": "老师，请你正经点……",
+    "Arona_Work_Sleep_Exit_1": "嗯，呀？",
+    "Arona_Work_Sleep_Exit_2": "啊呀？！",
+    "Arona_Work_Sleep_Exit_3": "……咿？！",
+    "NP0035_Work_Sit_In_1": "嗯……",
+    "NP0035_Work_Sit_In_2": "唔……",
+    "NP0035_Work_Sit_Talk_1": "……",
+    "NP0035_Work_Sit_Exit_1": "啊……！",
+    "Arona_Work_PlanaSitPeek_In_1_1": "盯——",
+    "Arona_Work_Watch_Exit_1": "啊！",
+    "Arona_Work_Watch_Exit_2": "咦？",
+    "NP0035_Work_PlanaSitPeek_In_1_2": "嗯……",
+    "NP0035_Work_PlanaSitPeek_Talk_1": "……我感觉到有人在注视我。",
+    "NP0035_Work_PlanaSitPeek_Talk_2": "……有点为难。",
+    "NP0035_Work_PlanaSitPeek_Exit_1": "啊……！",
+    "Arona_Work_Watch_In_1": "嗯，不错！今天也是个好天气。",
+    "Arona_Work_Watch_In_2": "唔……是不是要下雨啊。",
+    "Arona_Work_Watch_Talk_1": "天空真是广袤。另一边会有些什么呢……",
+    "Arona_Work_Watch_Talk_3": "……嗯——",
+    "Arona_Work_Sit_In_1": "啦啦～♬",
+    "Arona_Work_Sit_Talk_1": "啦啦啦啦啦♪",
+    "Arona_Work_Sit_Talk_2": "哼哼哼～♩",
+    "Arona_Work_Sit_Talk_3": "今天又会♬有什么事情♬在等着我呢～♪",
+    "Arona_Work_Sit_Exit_1": "啊？",
+    "Arona_Work_Sit_Exit_2": "啊！",
+    "Arona_Work_Sit_Exit_3": "咦？",
+    "Arona_Work_Watering_In_1": "要快快长大哦～",
+    "Arona_Work_Watering_Talk_1": "来，喝水啦～",
+    "Arona_Work_Watering_Talk_2": "会开出什么样的花呢？",
+    "Arona_Work_Watering_Exit_1": "啊？",
+    "NP0035_Work_AronaSleepSit_In_1_2": "草莓牛奶……？",
+    "NP0035_Work_AronaSleepSit_In_2_2": "前辈，好像该起床了……",
+    "NP0035_Work_AronaSleepSit_Talk_4_2": "真的吗……？",
+    "NP0035_Work_AronaSleepPeek_In_1_2": "在睡觉吗……",
+    "NP0035_Work_AronaSleepPeek_In_2_2": "果然在睡觉……",
+    "NP0035_Work_Cabinet_In_1": "这个地方……是这样吗？",
+    "NP0035_Work_Cabinet_In_2": "……是这样啊。",
+    "NP0035_Work_Cabinet_Talk_1": "嗯……果然如此。",
+    "NP0035_Work_Cabinet_Talk_2": "呃……是这样的结构啊。",
+    "NP0035_Work_Cabinet_Exit_1": "……啊。",
+    "NP0035_Work_Umbrella_In_1": "下雨的话就用这个……",
+    "NP0035_Work_Umbrella_Talk_1": "应该有用吧……？",
+    "NP0035_Work_Umbrella_Talk_2": "我也……一起……",
+    "NP0035_Work_Umbrella_Exit_1": "啊。",
+    "Arona_Work_PlanaWatchSky_In_1_1": "看到那个了吗？小普拉纳？",
+    "NP0035_Work_PlanaWatchSky_In_1_2": "是说那个吗，前辈？",
+    "Arona_Work_PlanaWatchSky_In_1_3": "对！就是那个！",
+    "Arona_Work_PlanaWatchSky_Talk_1_1": "那边怎么样？",
+    "NP0035_Work_PlanaWatchSky_Talk_1_2": "……啊。",
+    "NP0035_Work_PlanaWatchSky_Exit_1": "啊。",
+    "Arona_Work_WatchPot_In_1": "嗯……",
+    "Arona_Work_WatchPot_Talk_1": "什么时候才会发芽呢？",
+    "NP0035_Work_WatchPot_Talk_1": "……再耐心守候一会儿吧。",
+    "NP0035_Work_WatchPot_Exit_1": "啊。"
+  }
+}

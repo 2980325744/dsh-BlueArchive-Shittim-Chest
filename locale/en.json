@@ -1,1 +1,469 @@
-{"meta":{"title":"Blue Archive - Shittim Chest","description":"A Blue Archive theme for DeepSeek Harness (DSH) with interactive Arona and Plana characters, day and night classroom wallpapers, and a Shittim Chest launch screen. Choose separate backgrounds for new sessions and the workspace.","detail":"overview.en.md"}}
+{
+  "meta": {
+    "title": "Blue Archive - Shittim Chest",
+    "description": "A Blue Archive theme for DeepSeek Harness (DSH) with interactive Arona and Plana characters, day and night classroom wallpapers, and a Shittim Chest launch screen. Choose separate backgrounds for new sessions and the workspace.",
+    "detail": "overview.en.md"
+  },
+  "ui": {
+    "home": "New session background",
+    "workspace": "Workspace background",
+    "saveOk": "Saved automatically",
+    "saveFail": "Could not save. Changes apply to this session only.",
+    "emptyScene": "Characters off",
+    "randomScene": "Random scene",
+    "palette": "Palette",
+    "scene": "Scene",
+    "modes": {
+      "dynamic": "Animated classroom",
+      "static": "Still classroom",
+      "native": "Default DSH background"
+    },
+    "enabled": "Enable theme",
+    "sky": "Day/night mode",
+    "auto": "Follow local time",
+    "day": "Day",
+    "night": "Night",
+    "skyHelp": "Day starts at 06:00, dusk at 18:00 and night at 21:00.",
+    "motion": "Water ripples in new sessions",
+    "workspaceDuty": "Workspace duty student",
+    "dutyRoles": {
+      "daily": "Daily random",
+      "off": "Off"
+    },
+    "dutySize": "Duty student size",
+    "gaze": "Characters follow the pointer",
+    "workspaceWater": "Workspace water ripples",
+    "dragHelp": "Press and hold a duty student or foreground character, then drag when the cursor changes.",
+    "resetPosition": "Reset positions",
+    "dailyHelp": "The daily random student changes by local date. Positions save separately.",
+    "sceneHelp": "Random scenes change with each new session. Ripples appear only on the water and pause when reduced motion is on.",
+    "clock": "Clock",
+    "date": "Date",
+    "sidebar": "Sidebar",
+    "sidebarHelp": "Press Alt + Shift + B to show or hide the sidebar.",
+    "expressionMode": "Expression mode",
+    "natural": "Natural interactions",
+    "fixed": "Pinned expression",
+    "expressionAuto": "Occasional hover and idle reactions",
+    "expressionHelp": "Taps, repeated taps and head pats get different reactions. Quickly moving the pointer back and forth can trigger a dizzy expression.",
+    "voiceSubtitle": "Voice and subtitles",
+    "voice": "Japanese voice",
+    "voiceLipsync": "Lip sync",
+    "subtitles": "Show English subtitles",
+    "subtitleStyle": "Subtitle background",
+    "semi": "Translucent",
+    "transparent": "Transparent",
+    "sceneVoice": "Scene entrance and idle voice lines",
+    "voiceIdle": "Idle voice interval",
+    "voiceIdleOptions": {
+      "0": "Off",
+      "15": "15 seconds",
+      "30": "30 seconds",
+      "60": "1 minute",
+      "120": "2 minutes",
+      "300": "5 minutes",
+      "600": "10 minutes"
+    },
+    "voiceHelp": "Click a character to wake her. Once she settles, click for a reply or press and hold on her head and drag from side to side to pat her.",
+    "cursor": "Cursor",
+    "cursorEnabled": "Enable themed cursors",
+    "cursorStyle": "Style",
+    "cursorStyles": {
+      "regular": "Blue Archive",
+      "millennium": "Millennium"
+    },
+    "cursorSize": "Size",
+    "cursorSizes": {
+      "small": "Small (24 px)",
+      "normal": "Standard (32 px)",
+      "large": "Large (40 px)",
+      "extra": "Extra large (48 px)"
+    },
+    "loading": "Loading animation",
+    "intro": "Play at DSH startup",
+    "loadingStyle": "Animation style",
+    "loadingOptions": {
+      "classic": "Orbiting halo",
+      "quick": "Quick fade"
+    },
+    "previewDay": "Preview day",
+    "previewNight": "Preview night",
+    "loadingHelp": "Click anywhere or press Esc to skip. Press Alt + Shift + S to replay the current animation.",
+    "reset": "Restore defaults",
+    "chooseRole": "Choose a character",
+    "closeGallery": "Close expression preview",
+    "pin": "Pin expression",
+    "restoreNatural": "Restore natural interactions",
+    "expressionSearch": "Name or number",
+    "expressionSearchAria": "Search expressions by name or number",
+    "expressionCategory": "Expression category",
+    "allCategories": "All categories",
+    "expressionList": "Expressions",
+    "expressionInfo": "Supports lip sync",
+    "expressionDuplicate": "Same as 00",
+    "noMatches": "No matching expressions",
+    "expressionPreview": "Expression preview for {name}",
+    "previewUnavailable": "Preview temporarily unavailable",
+    "galleryError": "Shittim Chest · Expression preview unavailable",
+    "dutyError": "Shittim Chest · Workspace duty student unavailable",
+    "foregroundError": "Shittim Chest · Foreground character unavailable",
+    "staticSceneError": "Shittim Chest · Using the still classroom",
+    "off": "Off",
+    "interface": "Interface",
+    "expressionTitle": "Character expressions",
+    "palettes": {
+      "day": {
+        "ocean": "Clear sky blue",
+        "mint": "Mint green",
+        "peach": "Morning peach"
+      },
+      "night": {
+        "deep": "Deep blue",
+        "violet": "Nebula violet",
+        "tide": "Tidal teal"
+      }
+    },
+    "expressionGallery": "Preview and pin",
+    "expressionCount": "{name} ({count})",
+    "dutyLabel": "{name} is on duty. Click for a reply, press and hold her head to pat her, or hold and drag her body to move her.",
+    "webglUnavailable": "WebGL unavailable",
+    "webglLost": "WebGL context lost"
+  },
+  "characterNames": {
+    "arona": "Arona",
+    "plana": "Plana"
+  },
+  "sceneTitles": {
+    "day": {
+      "00": "Napping at the desk",
+      "01": "Looking out the window",
+      "02": "Resting on the desk",
+      "03": "Watering the flowers",
+      "11": "Plana sits alone",
+      "extra": "Plana peeks over",
+      "00-11": "Plana sits by napping Arona",
+      "00-12": "Plana peeks at napping Arona"
+    },
+    "night": {
+      "00": "Plana looks back",
+      "01": "Plana sits alone",
+      "02": "Plana with an umbrella",
+      "03": "Stargazing together",
+      "11": "Arona peeks over",
+      "extra": "Watching the flowerpot",
+      "01-11": "Arona peeks at Plana"
+    }
+  },
+  "expressions": {
+    "arona": {
+      "01": {
+        "name": "Smile",
+        "category": "Everyday"
+      },
+      "02": {
+        "name": "Curious",
+        "category": "Everyday"
+      },
+      "03": {
+        "name": "Smiling eyes",
+        "category": "Happy"
+      },
+      "04": {
+        "name": "Startled",
+        "category": "Surprised"
+      },
+      "05": {
+        "name": "Angry",
+        "category": "Angry"
+      },
+      "06": {
+        "name": "Fuming",
+        "category": "Angry"
+      },
+      "07": {
+        "name": "Nervous",
+        "category": "Troubled"
+      },
+      "08": {
+        "name": "Flustered",
+        "category": "Troubled"
+      },
+      "09": {
+        "name": "Wry smile",
+        "category": "Troubled"
+      },
+      "10": {
+        "name": "Sigh",
+        "category": "Troubled"
+      },
+      "11": {
+        "name": "Overjoyed",
+        "category": "Happy"
+      },
+      "12": {
+        "name": "Cheering",
+        "category": "Happy"
+      },
+      "13": {
+        "name": "Proud",
+        "category": "Happy"
+      },
+      "14": {
+        "name": "Pouting",
+        "category": "Angry"
+      },
+      "15": {
+        "name": "Worried",
+        "category": "Troubled"
+      },
+      "16": {
+        "name": "Shy",
+        "category": "Shy"
+      },
+      "17": {
+        "name": "Woozy",
+        "category": "Special"
+      },
+      "18": {
+        "name": "Embarrassed",
+        "category": "Shy"
+      },
+      "19": {
+        "name": "Blushing",
+        "category": "Shy"
+      },
+      "20": {
+        "name": "Cheerful",
+        "category": "Happy"
+      },
+      "21": {
+        "name": "Smitten",
+        "category": "Happy"
+      },
+      "22": {
+        "name": "Starry-eyed",
+        "category": "Special"
+      },
+      "23": {
+        "name": "Blissful",
+        "category": "Happy"
+      },
+      "24": {
+        "name": "Muttering",
+        "category": "Everyday"
+      },
+      "25": {
+        "name": "Delighted",
+        "category": "Surprised"
+      },
+      "26": {
+        "name": "Skeptical",
+        "category": "Troubled"
+      },
+      "27": {
+        "name": "Upset",
+        "category": "Troubled"
+      },
+      "28": {
+        "name": "Stunned",
+        "category": "Surprised"
+      },
+      "29": {
+        "name": "Dizzy",
+        "category": "Special"
+      },
+      "30": {
+        "name": "Seeing stars",
+        "category": "Special"
+      },
+      "31": {
+        "name": "Soft smile",
+        "category": "Everyday"
+      },
+      "32": {
+        "name": "Radiant smile",
+        "category": "Happy"
+      },
+      "99": {
+        "name": "Eyes closed",
+        "category": "Everyday"
+      }
+    },
+    "plana": {
+      "00": {
+        "name": "Quiet",
+        "category": "Everyday"
+      },
+      "01": {
+        "name": "Calm",
+        "category": "Everyday"
+      },
+      "02": {
+        "name": "Listening",
+        "category": "Everyday"
+      },
+      "03": {
+        "name": "Smile",
+        "category": "Happy"
+      },
+      "04": {
+        "name": "Resigned",
+        "category": "Troubled"
+      },
+      "05": {
+        "name": "Protesting",
+        "category": "Angry"
+      },
+      "06": {
+        "name": "Confused",
+        "category": "Troubled"
+      },
+      "07": {
+        "name": "Surprised",
+        "category": "Surprised"
+      },
+      "08": {
+        "name": "Curious",
+        "category": "Surprised"
+      },
+      "09": {
+        "name": "Starry-eyed",
+        "category": "Special"
+      },
+      "10": {
+        "name": "Angry",
+        "category": "Angry"
+      },
+      "11": {
+        "name": "Unhappy",
+        "category": "Angry"
+      },
+      "12": {
+        "name": "Troubled",
+        "category": "Troubled"
+      },
+      "13": {
+        "name": "Dizzy",
+        "category": "Special"
+      },
+      "14": {
+        "name": "Shy",
+        "category": "Shy"
+      },
+      "15": {
+        "name": "Soft smile",
+        "category": "Happy"
+      },
+      "16": {
+        "name": "Smiling eyes",
+        "category": "Happy"
+      },
+      "17": {
+        "name": "Smitten",
+        "category": "Shy"
+      },
+      "18": {
+        "name": "Blushing",
+        "category": "Shy"
+      },
+      "19": {
+        "name": "Serious",
+        "category": "Angry"
+      },
+      "20": {
+        "name": "Wry smile",
+        "category": "Troubled"
+      },
+      "99": {
+        "name": "Eyes closed",
+        "category": "Everyday"
+      }
+    }
+  },
+  "subtitles": {
+    "Arona_Default_TTS": "Sensei!",
+    "NP0035_Default_TTS": "Sensei.",
+    "Arona_Work_In_1": "I've been waiting for you!",
+    "Arona_Work_In_2": "All right, time to get to work!",
+    "Arona_Work_In_3": "What would you like to start with, Sensei?",
+    "Arona_Work_In_4": "I'll help you with your work, Sensei!",
+    "Arona_Work_Talk_1": "You can take care of all kinds of work here, Sensei!",
+    "Arona_Work_Talk_2": "Pick a task. I'll be right here to help!",
+    "Arona_Work_Talk_3": "There's still so much to do. Being a grown-up is hard.",
+    "Arona_Work_Talk_4": "There's plenty left to do. You can do it!",
+    "Arona_Work_Talk_5": "Please take care of yourself, too. I worry about you, Sensei!",
+    "Arona_Work_Talk_6": "Wow… There's still so much work to do.",
+    "Arona_Work_Talk_7_1": "Come on, Sensei! You've got this!",
+    "NP0035_Work_In_1_1": "Connection confirmed.",
+    "NP0035_Work_In_1_2": "I've been waiting for you.",
+    "NP0035_Work_In_2": "Time to get to work.",
+    "NP0035_Work_In_3": "Which tasks will you work on, Sensei?",
+    "NP0035_Work_In_4": "Standing by. Many tasks remain.",
+    "NP0035_Work_Talk_1": "You can handle a variety of tasks here, Sensei.",
+    "NP0035_Work_Talk_2": "Please select a task.",
+    "NP0035_Work_Talk_3": "These tasks need your attention. I'll leave them to you.",
+    "NP0035_Work_Talk_4": "Confused. I don't understand. Please stop poking me. I may malfunction.",
+    "NP0035_Work_Talk_5": "I see. You have nothing to do and you're bored, Sensei.",
+    "Arona_Work_Sleep_In_1": "Mmm, strawberry milk… Hee hee.",
+    "Arona_Work_Sleep_In_2": "I can't eat that much…",
+    "Arona_Work_Sleep_Talk_1": "…Hehe, oh, Sensei…",
+    "Arona_Work_Sleep_Talk_2": "…Hee hee hee hee.",
+    "Arona_Work_Sleep_Talk_3": "Mmm.",
+    "Arona_Work_Sleep_Talk_4": "I'm not dozing off… Mmm.",
+    "Arona_Work_Sleep_Talk_5": "Hehe, meow…",
+    "Arona_Work_Sleep_Talk_6": "Sensei, please be serious…",
+    "Arona_Work_Sleep_Exit_1": "Hm? Huh?",
+    "Arona_Work_Sleep_Exit_2": "Ahh?!",
+    "Arona_Work_Sleep_Exit_3": "…Eek?!",
+    "NP0035_Work_Sit_In_1": "Hmm…",
+    "NP0035_Work_Sit_In_2": "Mmm…",
+    "NP0035_Work_Sit_Talk_1": "…",
+    "NP0035_Work_Sit_Exit_1": "Ah…!",
+    "Arona_Work_PlanaSitPeek_In_1_1": "Staaare…",
+    "Arona_Work_Watch_Exit_1": "Ah!",
+    "Arona_Work_Watch_Exit_2": "Huh?",
+    "NP0035_Work_PlanaSitPeek_In_1_2": "Hmm…",
+    "NP0035_Work_PlanaSitPeek_Talk_1": "…I feel like someone's watching me.",
+    "NP0035_Work_PlanaSitPeek_Talk_2": "…This is a little awkward.",
+    "NP0035_Work_PlanaSitPeek_Exit_1": "Ah…!",
+    "Arona_Work_Watch_In_1": "Ah, nice! Another beautiful day.",
+    "Arona_Work_Watch_In_2": "Hmm… Is it going to rain?",
+    "Arona_Work_Watch_Talk_1": "The sky is so vast. I wonder what's on the other side…",
+    "Arona_Work_Watch_Talk_3": "…Hmm…",
+    "Arona_Work_Sit_In_1": "La la~ ♬",
+    "Arona_Work_Sit_Talk_1": "La la la la la ♪",
+    "Arona_Work_Sit_Talk_2": "Hmm hmm hmm~ ♩",
+    "Arona_Work_Sit_Talk_3": "What could be ♬ waiting for me ♬ today? ♪",
+    "Arona_Work_Sit_Exit_1": "Huh?",
+    "Arona_Work_Sit_Exit_2": "Ah!",
+    "Arona_Work_Sit_Exit_3": "Hm?",
+    "Arona_Work_Watering_In_1": "Grow big and strong!",
+    "Arona_Work_Watering_Talk_1": "Here, have some water!",
+    "Arona_Work_Watering_Talk_2": "What kind of flowers will bloom?",
+    "Arona_Work_Watering_Exit_1": "Huh?",
+    "NP0035_Work_AronaSleepSit_In_1_2": "Strawberry milk…?",
+    "NP0035_Work_AronaSleepSit_In_2_2": "Senpai, I think it's time to wake up…",
+    "NP0035_Work_AronaSleepSit_Talk_4_2": "Really…?",
+    "NP0035_Work_AronaSleepPeek_In_1_2": "Is she asleep…?",
+    "NP0035_Work_AronaSleepPeek_In_2_2": "She really is asleep…",
+    "NP0035_Work_Cabinet_In_1": "Is this… how it works here?",
+    "NP0035_Work_Cabinet_In_2": "…So that's how it is.",
+    "NP0035_Work_Cabinet_Talk_1": "Hmm… Just as I thought.",
+    "NP0035_Work_Cabinet_Talk_2": "Ah… So that's how it's put together.",
+    "NP0035_Work_Cabinet_Exit_1": "…Oh.",
+    "NP0035_Work_Umbrella_In_1": "If it rains, I'll use this…",
+    "NP0035_Work_Umbrella_Talk_1": "This should work… right?",
+    "NP0035_Work_Umbrella_Talk_2": "Me, too… Together…",
+    "NP0035_Work_Umbrella_Exit_1": "Ah.",
+    "Arona_Work_PlanaWatchSky_In_1_1": "Can you see that, Plana?",
+    "NP0035_Work_PlanaWatchSky_In_1_2": "Do you mean that one, Senpai?",
+    "Arona_Work_PlanaWatchSky_In_1_3": "Yes! That one!",
+    "Arona_Work_PlanaWatchSky_Talk_1_1": "How about over there?",
+    "NP0035_Work_PlanaWatchSky_Talk_1_2": "…Oh.",
+    "NP0035_Work_PlanaWatchSky_Exit_1": "Ah.",
+    "Arona_Work_WatchPot_In_1": "Hmm…",
+    "Arona_Work_WatchPot_Talk_1": "When will it sprout?",
+    "NP0035_Work_WatchPot_Talk_1": "…Let's give it a little more time.",
+    "NP0035_Work_WatchPot_Exit_1": "Ah."
+  }
+}

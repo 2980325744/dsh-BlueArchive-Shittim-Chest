@@ -1,4 +1,4 @@
-function classroomVoice(voices,state){
+function classroomVoice(voices,state,locale){
  const subtitle=document.createElement('div')
  subtitle.id='sk-subtitle'
  subtitle.setAttribute('role','status')
@@ -73,6 +73,12 @@ function classroomVoice(voices,state){
    else play(lines.idle)
   },interval)
  }
+ function translate(){
+  const id=subtitle.dataset.voice
+  if(!id)return
+  speaker.textContent=locale.characterNames[id.startsWith('NP0035_')?'plana':'arona']
+  text.textContent=locale.subtitles[id]
+ }
  function caption(){
   if(!audio||audio.paused||!state.subtitles){subtitle.remove();return}
   const host=(dutyRoom||room)?.host
@@ -95,10 +101,8 @@ function classroomVoice(voices,state){
    const id=queue.shift()
    spoken=id
    const clip=audio=new Audio(voices.ja[id])
-   const plana=id.startsWith('NP0035_')
    subtitle.dataset.voice=id
-   speaker.textContent=plana?'普拉纳':'阿罗娜'
-   text.textContent=voices.subtitles[id]
+   translate()
    clip.onplaying=()=>{
     if(audio!==clip)return
     speech('playing')
@@ -193,5 +197,5 @@ function classroomVoice(voices,state){
   stop()
   idle()
  }
- return {enter,leave,wake,greet,reply,canReply,back,refresh,setDuty,mouth}
+ return {translate,enter,leave,wake,greet,reply,canReply,back,refresh,setDuty,mouth}
 }

@@ -1,4 +1,4 @@
-function classroom(models,voice,settings={},savePosition=()=>{}){
+function classroom(models,locale,voice,settings={},savePosition=()=>{}){
  const reduced=matchMedia('(prefers-reduced-motion: reduce)')
  const triangles=new Image()
  triangles.src=models.triangle
@@ -293,7 +293,7 @@ function classroom(models,voice,settings={},savePosition=()=>{}){
   }))
   if(item.closed)return
   const context=item.context=new spine.ManagedWebGLRenderingContext(canvas,{alpha:true,antialias:false})
-  if(!context.gl)throw new Error('WebGL unavailable')
+  if(!context.gl)throw new Error(locale.ui.webglUnavailable)
   const gl=context.gl
   item.renderer=new spine.SceneRenderer(canvas,context)
   const atlas=item.atlas=new spine.TextureAtlas(model.atlas)
@@ -681,7 +681,6 @@ function classroom(models,voice,settings={},savePosition=()=>{}){
   canvas.id='sk-duty'
   canvas.tabIndex=0
   canvas.setAttribute('role','button')
-  canvas.setAttribute('aria-label',(role==='plana'?'普拉纳':'阿罗娜')+'值日生。点击听应答，按住头部摸头，长按身体拖动。')
   item.positionKey='dutyPosition'
   item.layout=()=>placeDuty(item)
   await prepareCharacter(item)
@@ -766,7 +765,7 @@ function classroom(models,voice,settings={},savePosition=()=>{}){
   startDuty(item).catch(error=>{
    if(duty!==item)return
    disposeDuty()
-   console.warn('什亭之匣 · 工作区值日生不可用',error)
+   console.warn(locale.ui.dutyError,error)
   })
  }
  async function start(item){
@@ -839,7 +838,7 @@ function classroom(models,voice,settings={},savePosition=()=>{}){
    prepareCharacter(front).catch(error=>{
     if(item.front!==front)return
     closeForeground(item)
-    console.warn('什亭之匣 · 角色前景不可用',error)
+    console.warn(locale.ui.foregroundError,error)
    })
   }
   if(item.interactive){
@@ -898,7 +897,7 @@ function classroom(models,voice,settings={},savePosition=()=>{}){
  function preview(canvas,role,cache,onImage,onError){
   const view={canvas,role,controls:new AbortController()}
   const {signal}=view.controls
-  const pending=expressionCatalog[role].map(([id])=>id).filter(id=>!cache.has(id))
+  const pending=Object.keys(locale.expressions[role]).sort().filter(id=>!cache.has(id))
   const tile=document.createElement('canvas')
   tile.width=tile.height=176
   const copy=tile.getContext('2d')
@@ -928,7 +927,7 @@ function classroom(models,voice,settings={},savePosition=()=>{}){
    if(view.closed||document.hidden)return
    try{
     const {renderer:{camera},context:{gl}}=view
-    if(gl.isContextLost())throw new Error('WebGL context lost')
+    if(gl.isContextLost())throw new Error(locale.ui.webglLost)
     if(!last||pending.length||now-last>=32){
      if(!last){
       const scale=Math.max(2,176/Math.max(1,Math.min(canvas.clientWidth,canvas.clientHeight)))
@@ -972,10 +971,14 @@ function classroom(models,voice,settings={},savePosition=()=>{}){
  }
  function sync(host,sky,pose,showClock,showDate,dutyRole='off',mouseFollow=false){
   syncDuty(host,dutyRole,mouseFollow)
+  if(duty&&duty.language!==locale.language){
+   duty.language=locale.language
+   duty.canvas.setAttribute('aria-label',locale.ui.dutyLabel.replace('{name}',locale.characterNames[duty.role]))
+  }
   if(host&&(showClock||showDate)){
    clock.firstChild.hidden=!showClock
    clock.lastChild.hidden=!showDate
-   const d=new Date(),date=d.getFullYear()+'年'+(d.getMonth()+1)+'月'+d.getDate()+'日'
+   const d=new Date(),date=locale.date.format(d)
    const time=d.toTimeString().slice(0,5)
    if(clock.firstChild.textContent!==time)clock.firstChild.textContent=time
    if(clock.lastChild.textContent!==date)clock.lastChild.textContent=date
@@ -1007,9 +1010,8 @@ function classroom(models,voice,settings={},savePosition=()=>{}){
   if(previous)previous.canvas.after(canvas)
   else host.prepend(canvas)
   const item=current={host,canvas,sky,pose,interactive,mouseFollow,pointer:null}
-  start(item).catch(error=>{if(!item.closed){console.warn('什亭之匣 · 使用静态教室',error);retire();dispose(item)}})
+  start(item).catch(error=>{if(!item.closed){console.warn(locale.ui.staticSceneError,error);retire();dispose(item)}})
  }
  sync.preview=preview
  return sync
 }
-

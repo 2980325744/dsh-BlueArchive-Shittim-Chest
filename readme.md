@@ -1,4 +1,4 @@
-# 碧蓝档案·什亭之匣 0.6.3
+# 碧蓝档案·什亭之匣 0.6.4
 
 Blue Archive · Shittim Chest 为 DeepSeek Harness（DSH）带来随昼夜变化的教室背景。点击阿罗娜（Arona）或普拉纳（Plana），她会来到输入框旁，播放登场动作和日语语音。
 
@@ -8,28 +8,20 @@ Blue Archive · Shittim Chest 为 DeepSeek Harness（DSH）带来随昼夜变化
 
 ## 角色互动
 
-| 默认前景角色 | 点击后侧边角色 |
-| --- | --- |
-| ![默认前景角色](src/preview/interaction-foreground.png) | ![点击后位于输入框右侧的角色](src/preview/interaction-side.png) |
+![点击角色后来到输入框旁](src/preview/interaction-side.png)
 
 <details>
 <summary>查看更多预览</summary>
 
-![薄荷配色](src/preview/mint.png)
-
-| 设置面板·浅色 | 设置面板·深色 |
+| 启动画面 | 设置面板 |
 | --- | --- |
-| ![浅色设置面板，包含光标开关、样式和尺寸](src/preview/settings-day.png) | ![深色设置面板，包含光标开关、样式和尺寸](src/preview/settings.png) |
-
-![阿罗娜和普拉纳的表情搜索与动态预览](src/preview/expressions.png)
-
-![启动画面](src/preview/loading.png)
+| ![什亭之匣启动动画](src/preview/loading.png) | ![主题设置页面](src/preview/settings.png) |
 
 </details>
 
 ## 安装与卸载
 
-适用于 Windows 版 DSH `0.4.0-rc.1`。
+适用于 Windows 版 DSH `0.4.0-rc.1` 及后续 `0.4.x` 版本。
 
 npm 包名现为 [dsh-bluearchive-shittim-chest](https://www.npmjs.com/package/dsh-bluearchive-shittim-chest)。如果安装过旧包 `dsh-shittim-local`，请先在 DSH 的 **插件 → 我的 → 已安装** 中卸载旧版，再安装新版，以免两个副本同时加载。
 
@@ -80,7 +72,7 @@ dsh.cmd plugin --profile desktop add "github:2980325744/dsh-BlueArchive-Shittim-
 - 新会话和工作区的水波纹可分别开关，工作区默认关闭。原生背景不显示水波纹。系统开启「减少动态效果」时暂停视线跟随、摸头和水波纹。
 - 在动态教室中点击角色，她会从原位化作光点，在输入框旁登场。教室镜头保持不动，语音结束后角色仍会留在前景。
 - 角色站定后，轻点她可以听到应答。按住头部左右拖动可以摸头，松开后恢复待机。
-- 主题包含 84 段日语语音及对应的中文字幕。前景角色和值日生说话时，嘴唇会随声音上下开合。在「语音与字幕」中可开关口型同步、开启中文字幕、开关场景语音或调整待机间隔。待机间隔默认 30 秒，选择「关闭」可保留入场语音。
+- 主题界面及 84 条字幕跟随 DSH 的语言设置，支持简体中文和英文。语音保留日语原声。前景角色和值日生说话时，嘴唇会随声音上下开合。在「语音与字幕」中可开关口型同步、开启字幕、开关场景语音或调整待机间隔。待机间隔默认 30 秒，选择「关闭」可保留入场语音。
 - 双人场景中，点击留在教室里的另一位角色即可换人。按 `Esc` 返回当前教室待机，切换场景或昼夜也会退出前景。
 - 在设置中可更换配色和场景，开关角色语音、水面效果、时钟和日期。
 - 点击启动画面或按 `Esc` 跳过动画。

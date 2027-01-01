@@ -102,10 +102,10 @@
 
 | 模块 | 设计职责 |
 | --- | --- |
-| 新增 src/expressions.js | 表情编号与兼容信息、角色偏好、交互优先级和冷却 |
-| src/scene.js | 接入表情控制器，协调待机、摸头、视线和嘴型，并提供单角色预览渲染 |
-| src/voice.js | 提供当前语音片段及播放状态事件，沿用原有播放和字幕管理 |
-| src/theme.js 与 src/theme.css | 表情设置、独立预览界面、偏好保存与清理 |
+| src/runtime/expressions.js | 表情编号与兼容信息、角色偏好、交互优先级和冷却 |
+| src/runtime/scene.js | 接入表情控制器，协调待机、摸头、视线和嘴型，并提供单角色预览渲染 |
+| src/runtime/voice.js | 提供当前语音片段及播放状态事件，沿用原有播放和字幕管理 |
+| src/runtime/theme.js、src/runtime/settings.js、src/runtime/expression-gallery.js 与 src/styles/theme.css | 表情设置、独立预览界面、偏好保存与清理 |
 | build.mjs 与 test-theme.py | 拼接新增模块，验证素材映射与交互回归 |
 
 ### 状态与优先级
