@@ -1,4 +1,4 @@
-# 碧蓝档案·什亭之匣 0.6.4
+# 碧蓝档案·什亭之匣 0.6.5
 
 Blue Archive · Shittim Chest 为 DeepSeek Harness（DSH）带来随昼夜变化的教室背景。点击阿罗娜（Arona）或普拉纳（Plana），她会来到输入框旁，播放登场动作和日语语音。
 
