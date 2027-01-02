@@ -69,6 +69,7 @@ def check_project_assets():
     assert 'Requires DSH ' not in installer
     assert (assets/'FX_TEX_Triangle_02_1.png').is_file()
     assert (assets/'voice.pak').read_bytes()[:4]==b'SLVP'
+    assert (assets/'midnight-trip.mp3').read_bytes()[:3]==b'ID3'
     for name in ('arona_spr','NP0035_spr','arona_workpage_daytime_2','arona_workpage_nighttime_2'):
         atlas=assets/'spine'/f'{name}.atlas'
         assert atlas.is_file()

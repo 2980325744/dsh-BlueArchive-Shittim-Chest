@@ -19,6 +19,10 @@ def check_plugin_controls(page):
         .mock_settingsDialog{color:var(--dsw-alias-label-primary);background:var(--dsw-alias-bg-layer-2)}
         .mock_navCell{color:var(--dsw-alias-label-primary);background:var(--dsw-specific-sidebar-nav-item-active)}
         .mock_card{background:var(--dsw-alias-settings-card-fill);border:1px solid var(--dsw-alias-settings-card-stroke)}
+        .mock_desc{color:var(--dsw-alias-label-tertiary)}
+        body{--dsw-alias-appearance-selected-fill:#ebeef2;--dsw-alias-appearance-selected-border:#61666b}
+        .mock_themeCube{color:var(--dsw-alias-label-primary);background:var(--dsw-alias-bg-module-platform);border:1px solid transparent}
+        .mock_themeCube[aria-pressed=true]{background:var(--dsw-alias-appearance-selected-fill);border-color:var(--dsw-alias-appearance-selected-border)}
         </style><section data-plugin-panel class="mock_mainPanel"><div data-plugin-toolbar class="mock_toolbar mock_layout">
         <span class="mock_addGroup" role="group"><button class="mock_primary"><span class="mock_toolbarLabel">添加插件</span></button><button class="mock_primary" aria-haspopup="menu" aria-expanded="false">⌄</button></span>
         <button class="mock_primary" id="unrelated-action">其他操作</button></div></section>
@@ -27,13 +31,19 @@ def check_plugin_controls(page):
         <div role="presentation"><div class="mock_mask"></div>
           <div role="dialog" data-shortcut-modal="settings" class="mock_settingsDialog">
             <button class="mock_navCell" aria-current="true">账户与余额</button>
-            <div class="mock_card"><input placeholder="搜索"><a class="mock_primary">充值</a></div>
+            <div data-plugin="@deepseek-ai/dsh-client-ui-theme">
+              <button class="mock_themeCube" aria-pressed="true">浅色</button>
+              <button class="mock_themeCube" aria-pressed="false">深色</button>
+            </div>
+            <div class="mock_card"><span class="mock_desc">仅影响会话内容的字号</span><input placeholder="搜索"><a class="mock_primary">充值</a></div>
           </div>
         </div>''')
     probe.locator('body').evaluate("e=>e.setAttribute('data-ds-dark-theme','')")
     probe.add_style_tag(content=css)
     buttons=probe.locator('[role=group] button')
     dialog=probe.get_by_role('dialog')
+    selected=dialog.locator('button[aria-pressed=true]')
+    other=dialog.locator('button[aria-pressed=false]')
     frame=probe.locator('.mock_frame')
     def color(element,property):
         return element.evaluate('''(e,p)=>{const c=document.createElement('canvas');c.width=c.height=1;const x=c.getContext('2d');x.fillStyle=getComputedStyle(e)[p];x.fillRect(0,0,1,1);return [...x.getImageData(0,0,1,1).data]}''',property)
@@ -55,9 +65,14 @@ def check_plugin_controls(page):
             assert dialog.evaluate("e=>getComputedStyle(e).colorScheme")==('dark' if period=='night' else 'light')
             assert color(dialog,'color')==color(dialog.locator('.mock_navCell'),'color')==color(probe.locator('section'),'color')
             assert contrast(color(dialog,'color'),color(dialog,'backgroundColor'))>=4.5,palette
+            fill=color(selected,'backgroundColor')
+            assert fill[3]==255 and contrast(color(selected,'color'),fill)>=4.5,(palette,fill)
+            assert contrast(color(selected,'borderTopColor'),color(other,'backgroundColor'))>=3,palette
+            assert fill!=color(other,'backgroundColor'),palette
             primary=dialog.locator('.mock_primary')
             assert contrast(color(primary,'color'),color(primary,'backgroundColor'))>=4.5,palette
             assert color(dialog.locator('.mock_card'),'backgroundColor')[3]>230
+            assert contrast(color(dialog.locator('.mock_desc'),'color'),color(dialog.locator('.mock_card'),'backgroundColor'))>=4.5,palette
             assert color(dialog.locator('.mock_navCell'),'backgroundColor')[3]>0
             assert probe.locator('.mock_mask').evaluate('e=>getComputedStyle(e).backdropFilter')=='blur(5px)'
             assert color(probe.locator('[data-plugin-toolbar]'),'backgroundColor')==color(probe.locator('section'),'backgroundColor'),palette
@@ -80,6 +95,7 @@ def check_plugin_controls(page):
     probe.locator('html').evaluate('e=>{delete e.dataset.sky;delete e.dataset.skPalette}')
     assert frame.evaluate("e=>getComputedStyle(e,'::before').backgroundColor")=='rgb(27, 27, 27)'
     assert color(dialog,'backgroundColor')==[43,43,43,255]
+    assert color(selected,'backgroundColor')==[235,238,242,255]
     assert probe.locator('.mock_mask').evaluate('e=>getComputedStyle(e).backdropFilter')=='none'
     buttons.first.hover()
     assert color(buttons.first,'backgroundColor')[:3]==[67,69,74]
@@ -137,7 +153,7 @@ def check_workspace(browser):
         ready()
         still=base/'src/assets/stills'/f'{period}-{pose}.webp'
         assert page.locator('#sk-still').evaluate('e=>e.src.split(",")[1]')==base64.b64encode(still.read_bytes()).decode(),(period,pose)
-        assert page.locator('#sk-scene').get_attribute('data-idle')==tracks,(period,pose)
+        assert page.locator('#sk-scene').get_attribute('data-idle')==tracks+' Idle_background_00',(period,pose)
         assert page.locator(f'[data-period={period}] img').evaluate('e=>e.src===document.querySelector("#sk-still").src')
     assert page.locator('[name=nightPose]').input_value()=='random'
     set_option('nightPose','01-11')
@@ -407,8 +423,12 @@ def check_workspace(browser):
         set_option('subtitleStyle','semi')
         assert page.locator('#sk-subtitle').evaluate("e=>getComputedStyle(e).backgroundColor")=='rgba(7, 27, 53, 0.72)'
     set_option('motion',False)
+    assert not page.locator('#sk-water,#sk-stars').count()
+    page.wait_for_timeout(180)
     def window_frame():
         return page.screenshot(clip={'x':280,'y':45,'width':72,'height':107})
+    def wait_leaving():
+        page.wait_for_function("""()=>document.querySelector('[data-sk-interaction="leaving"]')?.checkVisibility()""",timeout=3500)
     before=window_frame()
     snap('night')
     page.mouse.click(460,320)
@@ -418,7 +438,7 @@ def check_workspace(browser):
     assert page.locator('#sk-scene').is_visible(), 'The classroom disappeared on selection'
     assert page.locator('#sk-still').get_attribute('data-scene')=='night00'
     assert page.locator('#sk-foreground[data-ready]').count()==0
-    page.wait_for_selector('[data-sk-interaction="leaving"]',timeout=3500)
+    wait_leaving()
     snap('night-select')
     page.wait_for_selector('[data-sk-interaction="entering"]',timeout=4500)
     snap('night-enter')
@@ -536,7 +556,7 @@ def check_workspace(browser):
     snap('day')
     page.mouse.click(180,314)
     assert page.locator('#sk-scene').get_attribute('data-action')=='Idle_00_Touch_M'
-    page.wait_for_selector('[data-sk-interaction="leaving"]',timeout=3500)
+    wait_leaving()
     snap('day-select')
     page.wait_for_selector('#sk-foreground[data-role="arona"][data-ready]',timeout=6000)
     check_side()

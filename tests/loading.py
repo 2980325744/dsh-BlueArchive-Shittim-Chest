@@ -60,6 +60,24 @@ def check_boot(page):
         assert page.locator('#sk-start').evaluate('e=>e.getAnimations({subtree:true}).length')==0
         page.screenshot(path=out/('sk-boot-'+period+'.png'))
         page.emulate_media(reduced_motion='no-preference')
+    for scheme,period in [('dark','night'),('light','day')]:
+        page.emulate_media(color_scheme=scheme)
+        page.set_content(boot_html)
+        page.evaluate("localStorage.setItem('shittim-v2',JSON.stringify({sky:'system'}))")
+        inject()
+        assert boot.locator('> div').get_attribute('data-sk-boot')==period
+    page.clock.set_fixed_time('2027-01-02T08:50:00Z')
+    for mode,city,period in [('auto','beijing','day'),('auto','newyork','night'),('solar','newyork','night')]:
+        page.set_content(boot_html)
+        page.evaluate("prefs=>localStorage.setItem('shittim-v2',JSON.stringify(prefs))",dict(sky=mode,solarCity=city))
+        inject()
+        assert boot.locator('> div').get_attribute('data-sk-boot')==period
+    page.clock.set_fixed_time('2027-01-02T12:28:00Z')
+    for mode,period in [('auto','night'),('solar','night'),('day','day')]:
+        page.set_content(boot_html)
+        page.evaluate("prefs=>localStorage.setItem('shittim-v2',JSON.stringify(prefs))",dict(sky=mode,solarCity='custom',solarCoords=[31.23,121.47]))
+        inject()
+        assert boot.locator('> div').get_attribute('data-sk-boot')==period
     page.set_content(boot_html)
     page.evaluate("""document.querySelector('[data-dsh-boot]>div').innerHTML='<div>HARNESS</div><div><b>Failed to load plugins</b><div>Missing dependency</div></div>'""")
     inject()

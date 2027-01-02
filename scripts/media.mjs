@@ -30,6 +30,9 @@ export async function sceneMedia(assets){
   const empty={1:await webp(join(assets,'room-'+sky+'_1-2560x1440.png'),2560)}
   models[sky]={...await model(name,.75),scenes,empty}
  }
+ const {page,x:left,y:top,width,height}=new TextureAtlas(models.night.atlas).findRegion('BG/starsource_1')
+ const star=await sharp(pathFor(page.name)).extract({left,top,width,height}).png().toBuffer()
+ models.night.star='data:image/png;base64,'+star.toString('base64')
  models.plana=await model('NP0035_spr')
  models.arona=await model('arona_spr')
  return {pictures,models}
@@ -39,7 +42,9 @@ export function voiceMedia(assets,locales){
  const voiceFile=read(join(assets,'voice.pak'))
  if(voiceFile.toString('ascii',0,4)!=='SLVP')throw new Error('Unsupported voice pack')
  const voiceCount=voiceFile.readUInt32LE(8),voiceTable=176,voiceDataStart=voiceTable+voiceCount*56
- const voices={ja:{},foreground,rooms,expressions}
+ const music=read(join(assets,'midnight-trip.mp3'))
+ if(music.toString('ascii',0,3)!=='ID3')throw new Error('Invalid Midnight Trip audio')
+ const voices={ja:{},foreground,rooms,expressions,bgm:'data:audio/mpeg;base64,'+music.toString('base64')}
  for(const group of Object.values(foreground)){
   for(const id of Object.values(group).flat(2))if(!expressions[id])throw new Error('Missing voice expression: '+id)
  }

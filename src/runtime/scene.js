@@ -2,6 +2,8 @@ function classroom(models,locale,voice,settings={},savePosition=()=>{}){
  const reduced=matchMedia('(prefers-reduced-motion: reduce)')
  const triangles=new Image()
  triangles.src=models.triangle
+ const lightPreviews=new Map()
+ let nightImage,nightPending=false
  const clock=document.createElement('time')
  clock.id='sk-clock'
  clock.innerHTML='<b></b><span></span>'
@@ -272,6 +274,8 @@ function classroom(models,locale,voice,settings={},savePosition=()=>{}){
   view.closed=true
   view.controls?.abort()
   view.canvas.remove()
+  view.lighting?.dispose()
+  view.observer?.disconnect()
   view.fxTexture?.dispose()
   view.atlas?.dispose()
   view.renderer?.dispose()
@@ -292,7 +296,7 @@ function classroom(models,locale,voice,settings={},savePosition=()=>{}){
    const img=new Image();img.src=src;await img.decode();return img
   }))
   if(item.closed)return
-  const context=item.context=new spine.ManagedWebGLRenderingContext(canvas,{alpha:true,antialias:false})
+  const context=item.context=new spine.ManagedWebGLRenderingContext(canvas,{alpha:true,antialias:false,preserveDrawingBuffer:!!item.frozen})
   if(!context.gl)throw new Error(locale.ui.webglUnavailable)
   const gl=context.gl
   item.renderer=new spine.SceneRenderer(canvas,context)
@@ -518,15 +522,20 @@ function classroom(models,locale,voice,settings={},savePosition=()=>{}){
   const {context:{gl},renderer,skeleton}=view
   gl.clearColor(0,0,0,0)
   gl.clear(gl.COLOR_BUFFER_BIT)
-  renderer.begin()
   if(light>0){
    const white=new spine.Color(light,light,light,1)
    for(const slot of slots)slot.darkColor=white
   }
+  const drift=!view.frozen&&!reduced.matches&&(view.light?.clouds||view.motion&&settings.lightClouds)
+  if(view.light||drift){
+   view.lighting??=sceneLighting(view)
+   view.lighting.begin(view.light,drift ? .011*Math.sin(performance.now()/24500) : 0,nightImage)
+  }else renderer.begin()
   renderer.drawSkeleton(view.blend?.model||skeleton,false)
   if(light>0)for(const slot of slots)slot.darkColor=slot.data.darkColor
   if(particles)drawSparks(view,particles,t,role)
   renderer.end()
+  if(view.light||drift)view.lighting.end()
  }
  function drawRoom(item){
   const {front,host}=item
@@ -667,7 +676,6 @@ function classroom(models,locale,voice,settings={},savePosition=()=>{}){
   const old=duty
   duty=null
   old.release?.()
-  old.observer?.disconnect()
   old.controls.abort()
   cancelAnimationFrame(old.frame)
   old.host.style.removeProperty('--sk-duty-right')
@@ -768,6 +776,7 @@ function classroom(models,locale,voice,settings={},savePosition=()=>{}){
    console.warn(locale.ui.dutyError,error)
   })
  }
+
  async function start(item){
   const {canvas,host,sky,pose}=item
   await loadView(item,models[sky])
@@ -776,6 +785,11 @@ function classroom(models,locale,voice,settings={},savePosition=()=>{}){
   const {idles}=pose
   state.data.defaultMix=.16
   idles.forEach((name,i)=>state.setAnimation(i,name,true))
+  const idle=skeleton.data.findAnimation('Idle_background_00')
+  // 只保留水面运动，星芒由静态和动态教室共用的图层控制。
+  const water=idle.timelines.filter(t=>!skeleton.bones[t.boneIndex]?.data.name.startsWith('starsource_'))
+  const background=state.setAnimationWith(idles.length,new spine.Animation(idle.name,water,idle.duration),true)
+  if(item.frozen)for(const track of state.tracks)track.trackTime=.6
   canvas.dataset.idle=state.tracks.map(track=>track.animation.name).join(' ')
   let last=0,tap
   const controls='button,a,input,textarea,[contenteditable=true],[class*="_card"],[role=button],select,dialog,[role=dialog],.sk-integrated,#sk-duty'
@@ -812,7 +826,7 @@ function classroom(models,locale,voice,settings={},savePosition=()=>{}){
    const idle=idles.length>1&&role===secondary?idles[1]:idles[0]
    const tracks=['_Touch_M','_Touch_A'].map((suffix,i)=>{
     const action=touchAnimation(skeleton,sky,idle,suffix,role)
-    return state.setAnimationWith(idles.length+i,action,false)
+    return state.setAnimationWith(background.trackIndex+1+i,action,false)
    })
    const front=item.front={canvas:document.createElement('canvas'),role,tracks,elapsed:0,controls:new AbortController()}
    front.positionKey='foregroundPosition'
@@ -854,19 +868,23 @@ function classroom(models,locale,voice,settings={},savePosition=()=>{}){
   }
   function draw(now){
    if(item.closed)return
-   item.frame=requestAnimationFrame(draw)
-   if(now-last<1000/30-1||document.hidden||!canvas.isConnected||gl.isContextLost())return
+   if(!item.frozen)item.frame=requestAnimationFrame(draw)
+   if(document.hidden||!canvas.isConnected||gl.isContextLost())return
+   if(item.light?.moon&&nightPending)return
+   if(!item.frozen&&now-last<1000/30-1)return
    const w=canvas.clientWidth,h=canvas.clientHeight
    if(!w||!h)return
    const scale=Math.min(devicePixelRatio,2560/w,1440/h)
    const cw=Math.round(w*scale),ch=Math.round(h*scale)
    if(canvas.width!==cw||canvas.height!==ch||!last){
     canvas.width=cw;canvas.height=ch;gl.viewport(0,0,cw,ch)
-    const k=Math.max(w/3040,h/1710)
+    const empty=pose.id==='off'
+    const width=empty?2880:3040
+    const k=Math.max(w/width,h/(width*9/16))
     renderer.camera.setViewport(w/k,h/k)
-    renderer.camera.position.set((w/k-3040)*(.5-pose.focus/100),950,0)
+    renderer.camera.position.set((w/k-width)*(.5-pose.focus/100),empty?900:950,0)
    }
-   const dt=Math.min((now-last)/1000,.08);last=now
+   const dt=item.frozen?0:Math.min((now-last)/1000,.08);last=now
    const front=item.front
    if(front){
     front.mouseFollow=item.mouseFollow
@@ -878,14 +896,27 @@ function classroom(models,locale,voice,settings={},savePosition=()=>{}){
     else front.elapsed=Math.min(front.elapsed+dt,front.loaded?duration+1:duration*.5)
     for(const track of front.tracks)track.trackTime=Math.min(front.elapsed,duration)
    }
+   const moving=item.motion&&!item.frozen&&!reduced.matches
+   background.alpha=moving?settings.effectStrength/100:0
+   background.timeScale=background.alpha>0?1:0
+   item.waterStrength=background.alpha
    updatePose(item,dt)
    drawRoom(item)
+   if(item.light){
+    if(canvas.dataset.time!==item.light.time)canvas.dataset.time=item.light.time
+    item.drawn=item.light.key
+   }else if(canvas.dataset.time)delete canvas.dataset.time
    if(front&&front.loaded&&front.elapsed>=front.duration)drawCharacter(item,front,dt)
    if(!canvas.dataset.ready){
     canvas.dataset.ready='true'
     if(item.interactive)voice.enter(item)
-    if(previous)fadeTimer=setTimeout(retire,1000)
+    if(previous&&current===item)fadeTimer=setTimeout(retire,1000)
    }
+  }
+  if(item.frozen){
+   item.redraw=()=>draw(performance.now())
+   item.observer=new ResizeObserver(item.redraw)
+   item.observer.observe(canvas)
   }
   draw(performance.now())
  }
@@ -969,7 +1000,8 @@ function classroom(models,locale,voice,settings={},savePosition=()=>{}){
    dispose(){observer.disconnect();dispose(view)}
   }
  }
- function sync(host,sky,pose,showClock,showDate,dutyRole='off',mouseFollow=false){
+ function sync(host,sky,pose,showClock,showDate,dutyRole='off',mouseFollow=false,light=null,frozen=false,motion=false){
+  prepareNight(light)
   syncDuty(host,dutyRole,mouseFollow)
   if(duty&&duty.language!==locale.language){
    duty.language=locale.language
@@ -984,8 +1016,15 @@ function classroom(models,locale,voice,settings={},savePosition=()=>{}){
    if(clock.lastChild.textContent!==date)clock.lastChild.textContent=date
    if(clock.parentNode!==host)host.prepend(clock)
   }else clock.remove()
-  const interactive=pose?.id!=='off'&&dutyRole==='off'
-  if(current&&current.host===host&&current.sky===sky&&current.pose===pose&&current.interactive===interactive){
+  const interactive=!frozen&&pose?.id!=='off'&&dutyRole==='off'
+  if(current&&current.host===host&&current.sky===sky&&current.pose===pose&&current.interactive===interactive&&current.frozen===frozen){
+   if(current.light&&!light&&current.lighting){
+    current.lighting.dispose()
+    current.lighting=null
+   }
+   current.light=light
+   current.motion=motion
+   if(frozen&&current.drawn!==light.key)current.redraw?.()
    if(current.mouseFollow!==mouseFollow){
     current.mouseFollow=mouseFollow
     current.pointer=null
@@ -998,7 +1037,7 @@ function classroom(models,locale,voice,settings={},savePosition=()=>{}){
   }
   if(current?.interactive)voice.leave()
   retire()
-  if(host&&pose&&current?.host===host&&current.canvas.dataset.ready&&!current.closed&&!current.front){
+  if(host&&pose&&!frozen&&current?.host===host&&current.canvas.dataset.ready&&!current.closed&&!current.front){
    previous=current
    previous.canvas.id='sk-previous'
    previous.controls?.abort()
@@ -1006,11 +1045,40 @@ function classroom(models,locale,voice,settings={},savePosition=()=>{}){
   current=null
   if(!host||!pose)return
   const canvas=document.createElement('canvas')
-  canvas.id='sk-scene';canvas.setAttribute('aria-hidden','true')
+  canvas.id=frozen?'sk-light':'sk-scene';canvas.setAttribute('aria-hidden','true')
   if(previous)previous.canvas.after(canvas)
   else host.prepend(canvas)
-  const item=current={host,canvas,sky,pose,interactive,mouseFollow,pointer:null}
+  const item=current={host,canvas,sky,pose,interactive,mouseFollow,pointer:null,light,frozen,motion}
   start(item).catch(error=>{if(!item.closed){console.warn(locale.ui.staticSceneError,error);retire();dispose(item)}})
+ }
+ async function prepareNight(light){
+  if(!light?.moon||nightPending||nightImage!==undefined)return
+  nightPending=true
+  try{nightImage=await nightLightMap(models.night)}
+  catch(error){nightImage=null;console.warn(locale.ui.staticSceneError,error)}
+  nightPending=false
+  current?.redraw?.()
+  for(const item of lightPreviews.values())item.redraw?.()
+ }
+ sync.previewLight=(panel,pose,light)=>{
+  prepareNight(light)
+  const host=panel.querySelector('[data-sk-dusk-view]')
+  const old=lightPreviews.get(panel)
+  const image=host.querySelector('img')
+  stillLighting(image,light)
+  if(old&&pose&&old.pose===pose&&old.host===host){
+   old.light=light
+   if(old.drawn!==light.key)old.redraw?.()
+   return
+  }
+  if(old){dispose(old);lightPreviews.delete(panel)}
+  if(!pose)return
+  const canvas=document.createElement('canvas')
+  image.src=pose.still
+  host.append(canvas)
+  const item={host,canvas,sky:'day',pose,frozen:true,light}
+  lightPreviews.set(panel,item)
+  start(item).catch(error=>{if(!item.closed){console.warn(locale.ui.staticSceneError,error);dispose(item)}})
  }
  sync.preview=preview
  return sync

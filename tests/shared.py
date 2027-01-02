@@ -8,10 +8,12 @@ errors=[]
 locales={lang:json.loads((base/'src/locale'/f'{lang}.json').read_text(encoding='utf8')) for lang in ('zh','en')}
 
 
-def interaction_page(browser,language='zh-CN'):
+def interaction_page(browser,language='zh-CN',fixed_time=None):
     page=browser.new_page(locale=language,viewport={'width':1100,'height':750},reduced_motion='no-preference')
     page.on('pageerror',lambda e:errors.append(str(e)))
     page.goto((base/'dist').as_uri()+'/')
+    if fixed_time:
+        page.clock.set_fixed_time(fixed_time)
     page.set_content("""<style>body{margin:0;font:14px 'Microsoft YaHei'}.a_root{height:100vh;position:relative}
         .a_composerStack{position:absolute;bottom:14px;left:20%;width:60%}.a_card{height:96px}
         .sk-integrated{position:fixed;inset:0 auto 0 0;width:min(460px,100%);padding:12px;overflow:auto;z-index:30;box-sizing:border-box}</style>

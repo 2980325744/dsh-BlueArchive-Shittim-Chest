@@ -1,4 +1,75 @@
+function backgroundMusic(src,state){
+ let track,playback,frame,level,blocked=false,speaking=false
+ function detach(){
+  blocked=false
+  document.removeEventListener('click',retry)
+  document.removeEventListener('keydown',retry)
+ }
+ function retry(){
+  detach()
+  sync()
+ }
+ function pause(){
+  detach()
+  playback=level=null
+  cancelAnimationFrame(frame)
+  track?.pause()
+ }
+ function volume(duration){
+  if(!track||track.paused)return
+  const target=state.bgmVolume/100*(speaking ? .35 : 1)
+  if(level===target)return
+  level=target
+  const from=track.volume,start=performance.now()
+  cancelAnimationFrame(frame)
+  function fade(now){
+   const progress=Math.min(1,Math.max(0,(now-start)/duration))
+   track.volume=from+(target-from)*progress
+   if(progress<1)frame=requestAnimationFrame(fade)
+  }
+  if(from!==target)frame=requestAnimationFrame(fade)
+ }
+ function duck(active){
+  if(speaking===active)return
+  speaking=active
+  volume(active?140:480)
+ }
+ function sync(){
+  if(!state.enabled||!state.soundEnabled||!state.bgm||document.hidden||document.getElementById('sk-start')){
+   pause()
+   return
+  }
+  if(blocked||playback)return
+  if(!track){
+   track=new Audio(src)
+   track.loop=true
+  }
+  if(!track.paused){volume(100);return}
+  track.volume=0
+  level=null
+  const start=playback=track.play()
+  start.then(()=>{
+   if(playback!==start)return
+   playback=null
+   volume(650)
+  },error=>{
+   if(playback!==start)return
+   playback=null
+   if(error.name!=='NotAllowedError')return
+   blocked=true
+   document.addEventListener('click',retry)
+   document.addEventListener('keydown',retry)
+  })
+ }
+ function dispose(){
+  pause()
+  track=null
+ }
+ return {sync,duck,dispose}
+}
+
 function classroomVoice(voices,state,locale){
+ const music=backgroundMusic(voices.bgm,state)
  const subtitle=document.createElement('div')
  subtitle.id='sk-subtitle'
  subtitle.setAttribute('role','status')
@@ -8,9 +79,10 @@ function classroomVoice(voices,state,locale){
  const last=new Map(),envelopes=new Map(),reduced=matchMedia('(prefers-reduced-motion: reduce)')
  let room,dutyRoom,lines,audio,idleTimer,captionTimer,pending=false,interval,greeting,spoken,decoder,replyRole=null
  function available(){
-  return state.enabled&&state.voice&&(room?.canvas?.isConnected||dutyRoom?.canvas?.isConnected)&&!document.hidden&&!document.getElementById('sk-start')
+  return state.enabled&&state.soundEnabled!==false&&state.voice&&(room?.canvas?.isConnected||dutyRoom?.canvas?.isConnected)&&!document.hidden&&!document.getElementById('sk-start')
  }
  function speech(event){
+  music.duck(event==='playing')
   const face=voices.expressions?.[spoken]
   const role=spoken?.startsWith('NP0035_')?'plana':'arona'
   const view=[room?.front,dutyRoom].find(item=>item?.role===role)
@@ -140,6 +212,8 @@ function classroomVoice(voices,state,locale){
   next()
  }
  function refresh(){
+  music.sync()
+  if(state.soundEnabled===false)pending=false
   const delay=Number(state.voiceIdle)*1000
   if(interval!==delay){
    interval=delay
@@ -157,7 +231,7 @@ function classroomVoice(voices,state,locale){
   room=item
   lines=voices.rooms[item.sky][item.pose.id]
   const fades=item.canvas.getAnimations().filter(a=>a.transitionProperty==='opacity')
-  pending='fade'
+  pending=state.soundEnabled===false?false:'fade'
   function ready(){
    if(room!==item||pending!=='fade')return
    pending='enter'
@@ -197,5 +271,9 @@ function classroomVoice(voices,state,locale){
   stop()
   idle()
  }
- return {translate,enter,leave,wake,greet,reply,canReply,back,refresh,setDuty,mouth}
+ function dispose(){
+  leave()
+  music.dispose()
+ }
+ return {translate,enter,leave,wake,greet,reply,canReply,back,refresh,setDuty,mouth,dispose}
 }

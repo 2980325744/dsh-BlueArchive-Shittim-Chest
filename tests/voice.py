@@ -1,5 +1,97 @@
 import json
-from .shared import base,locales
+from .shared import base,locales,interaction_page,out
+
+
+def check_sound(browser):
+    page=interaction_page(browser)
+    page.evaluate("""()=>{
+        window.played=[]
+        const play=HTMLMediaElement.prototype.play
+        HTMLMediaElement.prototype.play=function(){
+            played.push(this)
+            return play.call(this)
+        }
+        panel.style.display='block'
+    }""")
+    master=page.locator('input[name=soundEnabled]')
+    music=page.locator('input[name=bgm]')
+    assert master.count()==1 and master.is_checked()
+    assert not music.is_checked() and not page.locator('input[name=voice]').is_checked()
+    assert page.evaluate('played.length')==0
+    music.check()
+    page.wait_for_function('played.length===1&&played[0].currentTime>0')
+    assert page.evaluate("""()=>{
+        window.track=played[0]
+        return track.loop&&track.src.startsWith('data:audio/mpeg;base64,')&&track.duration>90&&track.duration<100
+    }""")
+    page.wait_for_function('Math.abs(track.volume-.4)<.01')
+    page.evaluate("option('bgmVolume',65);option('voice',true)")
+    page.wait_for_function("Math.abs(track.volume-.65)<.01")
+    page.screenshot(path=out/'sk-sound.png')
+    page.locator('#sk-duty').press('Enter')
+    page.wait_for_selector('#sk-subtitle')
+    page.wait_for_function("!track.paused&&track.volume<.27")
+    page.evaluate("window.line=played.at(-1)")
+    assert page.evaluate("!line.paused&&line!==track")
+    master.uncheck()
+    assert page.evaluate("track.paused&&line.paused&&!saved().soundEnabled&&saved().bgm&&saved().voice&&saved().bgmVolume===65")
+    assert not page.locator('#sk-subtitle').count()
+    page.locator('#sk-duty').press('Enter')
+    page.evaluate("option('sceneVoice',true);option('nightPose','01-11');option('sky','night');document.querySelector('.a_root').dataset.phase='hero'")
+    page.wait_for_selector('#sk-scene[data-ready]')
+    page.wait_for_timeout(1200)
+    assert page.evaluate('played.length')==2
+    page.evaluate("dispose();mount()")
+    page.wait_for_selector('#sk-scene[data-ready]')
+    assert not master.is_checked() and music.is_checked()
+    page.evaluate("document.documentElement.lang='en'")
+    page.wait_for_function("panel.innerText.includes('Background music')")
+    assert not master.is_checked() and page.evaluate("played.length") == 2
+    page.evaluate("option('sceneVoice',false)")
+    master.check()
+    page.wait_for_function("played.length===3&&played.at(-1).loop&&!played.at(-1).paused")
+    page.evaluate("window.resumed=played.at(-1);option('voice',false);option('sky','day')")
+    assert page.evaluate("!resumed.paused&&played.length===3")
+    page.evaluate("""()=>{
+        Object.defineProperty(document,'hidden',{configurable:true,value:true})
+        document.dispatchEvent(new Event('visibilitychange'))
+    }""")
+    assert page.evaluate('resumed.paused')
+    page.evaluate("delete document.hidden;document.dispatchEvent(new Event('visibilitychange'))")
+    page.wait_for_function("!resumed.paused&&played.at(-1)===resumed")
+    music.uncheck()
+    assert page.evaluate('resumed.paused&&saved().soundEnabled&&!saved().bgm')
+    page.evaluate("option('bgm',true)")
+    page.wait_for_function("!played.at(-1).paused")
+    page.evaluate("option('enabled',false)")
+    assert page.evaluate("played.every(clip=>clip.paused)")
+    page.evaluate("option('enabled',true)")
+    page.wait_for_function("!played.at(-1).paused")
+    page.evaluate("dispose()")
+    assert page.evaluate("played.every(clip=>clip.paused)")
+    page.evaluate("""()=>{
+        window.attempts=0
+        const play=HTMLMediaElement.prototype.play
+        HTMLMediaElement.prototype.play=function(){
+            attempts++
+            if(attempts<=2)return Promise.reject(new DOMException('Blocked','NotAllowedError'))
+            return play.call(this)
+        }
+        mount()
+    }""")
+    page.wait_for_function("attempts===1")
+    page.evaluate("option('soundEnabled',false)")
+    page.mouse.click(940,60)
+    assert page.evaluate('attempts===1&&played.every(clip=>clip.paused)')
+    page.evaluate("option('soundEnabled',true)")
+    page.wait_for_function("attempts===2")
+    page.mouse.click(940,60)
+    page.wait_for_function("attempts===3&&!played.at(-1).paused")
+    page.evaluate("option('bgmVolume',0)")
+    page.wait_for_function("played.at(-1).volume===0")
+    page.evaluate("dispose()")
+    assert page.evaluate("played.every(clip=>clip.paused)")
+    page.close()
 
 
 def check_voices(browser):

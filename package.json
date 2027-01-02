@@ -1,6 +1,6 @@
 {
   "name": "dsh-bluearchive-shittim-chest",
-  "version": "0.6.6",
+  "version": "0.7.0",
   "description": "碧蓝档案（Blue Archive）什亭之匣主题，为 DeepSeek Harness（DSH）添加阿罗娜（Arona）与普拉纳（Plana）互动角色、昼夜教室、动态壁纸和启动画面。新会话与常规工作区可分别设置背景。",
   "keywords": [
     "dsh-plugin",
@@ -55,6 +55,7 @@
   "devDependencies": {
     "@esotericsoftware/spine-webgl": "4.2.121",
     "esbuild": "0.28.2",
-    "sharp": "0.35.6"
+    "sharp": "0.35.6",
+    "suncalc": "2.1.4"
   }
 }

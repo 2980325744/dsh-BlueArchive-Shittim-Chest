@@ -36,6 +36,19 @@ function removeLoading(screen){
  if(!document.getElementById('sk-start'))document.body.style.removeProperty('--sk-loading-ink')
 }
 
+function skyMode(mode){
+ return ['day','night','dusk','system'].includes(mode)?mode:'auto'
+}
+
+function skyPeriod(mode,systemDark,sun){
+ if(sun)return sun.period
+ if(mode==='dusk')return 'day'
+ if(mode==='night'||mode==='day')return mode
+ if(mode==='system')return systemDark?'night':'day'
+ const hour=new Date().getHours()
+ return hour<6||hour>=21?'night':'day'
+}
+
 function customizeBoot(images){
  const spinner=document.querySelector('[data-dsh-boot] > div > [data-dsh-boot-spinner]')
  if(!spinner)return
@@ -50,8 +63,8 @@ function customizeBoot(images){
   sky=prefs?.sky||localStorage.getItem('shittim-sky')
  }catch{}
  if(prefs?.enabled===false||document.getElementById('sk-start'))return
- const hour=new Date().getHours()
- const period=sky==='night'||(sky!=='day'&&(hour<6||hour>=21))?'night':'day'
+ const mode=skyMode(sky)
+ const period=skyPeriod(mode,matchMedia('(prefers-color-scheme: dark)').matches,solar.position({...prefs,sky:mode}))
  const screen=loadingScreen(images,period,prefs?.loading)
  screen.dataset.booting=performance.now()
  card.dataset.skBoot=period

@@ -3,9 +3,45 @@ function themeLanguage(){
  return /^en(?:[-_]|$)/i.test(tag)?'en':'zh'
 }
 
+function connectAppearance(scope,state,save){
+ const {theme}=scope
+ if(!theme?.getTheme||!theme.setTheme)return
+ const modes={light:'day',dark:'night',system:'system'}
+ const key='shittim-dsh-appearance'
+ let current=theme.getTheme().preference,original=current
+ // DSH 会持久保存外观，重启后仍需能还原接管前的选择。
+ try{
+  const saved=JSON.parse(localStorage.getItem(key))
+  if(saved?.applied===current&&Object.hasOwn(modes,saved.original))original=saved.original
+ }catch{}
+ function remember(){
+  try{
+   if(current===original)localStorage.removeItem(key)
+   else localStorage.setItem(key,JSON.stringify({original,applied:current}))
+  }catch{}
+ }
+ function sync(period){
+  const next=!period?original:state.sky==='system'?'system':period==='night'||state.sky==='dusk'?'dark':'light'
+  if(current===next||!Object.hasOwn(modes,current)||!Object.hasOwn(modes,next))return
+  current=next
+  remember()
+  theme.setTheme(next)
+ }
+ const off=scope.on('theme/change',({preference})=>{
+  if(preference===current)return
+  current=original=preference
+  remember()
+  if(!state.enabled||!Object.hasOwn(modes,preference))return
+  state.sky=modes[preference]
+  save()
+ })
+ return {sync,dispose(){off();sync(null)}}
+}
+
 function mount(ctx,React,css,images,models,voices,locales){
  const root=document.documentElement, style=document.createElement('style')
- const water=ocean(), reduced=matchMedia('(prefers-reduced-motion: reduce)')
+ const reduced=matchMedia('(prefers-reduced-motion: reduce)')
+ const systemDark=matchMedia('(prefers-color-scheme: dark)')
  const locale={}
  function setLanguage(language){
   Object.assign(locale,locales[language],{language,date:new Intl.DateTimeFormat(language,{dateStyle:'long'})})
@@ -16,6 +52,8 @@ function mount(ctx,React,css,images,models,voices,locales){
  let introPlayed=false
  try{introPlayed=sessionStorage.getItem(introKey)==='1'}catch{}
  const defaults={enabled:true,sky:'auto',motion:!reduced.matches,workspaceWater:false,workspaceDuty:'arona',workspaceGaze:true,intro:!reduced.matches,dayPose:'random',nightPose:'random',clock:true,date:true,sidebar:true,voice:true,voiceLipsync:true,sceneVoice:true,voiceIdle:'30',subtitles:true,subtitleStyle:'semi',dayStyle:'ocean',nightStyle:'deep',loading:'classic',home:reduced.matches?'static':'dynamic',workspace:'static',cursorEnabled:true,cursorStyle:'regular',cursorSize:'normal'}
+ Object.assign(defaults,{solarCity:'none',solarCoords:null,duskTime:1170,lightSun:100,lightChroma:100,lightPeople:50,lightClouds:true})
+ Object.assign(defaults,{effectStrength:45,soundEnabled:true,bgm:false,bgmVolume:40})
  Object.assign(defaults,{workspaceDutySize:100,dutyPosition:null,foregroundPosition:null,expressionMode:'natural',expressionAuto:true,fixedArona:'01',fixedPlana:'01'})
  const state={...defaults}
  try{
@@ -30,10 +68,23 @@ function mount(ctx,React,css,images,models,voices,locales){
   }
   if(stored?.clock===false&&stored.date===undefined)state.date=false
  }catch{}
- if(!['auto','night','day'].includes(state.sky))state.sky='auto'
+ state.sky=skyMode(state.sky)
+ if(state.solarCity!=='custom'&&!solar.site(state))state.solarCity='none'
+ state.solarCoords=state.solarCity==='custom'?solar.coordinates(state.solarCoords):null
+ if(!Number.isInteger(state.duskTime)||state.duskTime<1080||state.duskTime>1259)state.duskTime=defaults.duskTime
+ for(const name of ['lightSun','lightChroma','lightPeople']){
+  if(!Number.isFinite(state[name])||state[name]<0||state[name]>(name==='lightPeople'?100:200))state[name]=defaults[name]
+ }
+ for(const name of ['lightClouds','soundEnabled','bgm']){
+  if(typeof state[name]!=='boolean')state[name]=defaults[name]
+ }
+ for(const name of ['bgmVolume','effectStrength']){
+  if(!Number.isFinite(state[name])||state[name]<0||state[name]>100)state[name]=defaults[name]
+ }
  const idleOptions=locale.ui.voiceIdleOptions
  if(!Object.hasOwn(idleOptions,state.voiceIdle))state.voiceIdle=defaults.voiceIdle
  if(!['semi','transparent'].includes(state.subtitleStyle))state.subtitleStyle=defaults.subtitleStyle
+ const effects=roomEffects(state,models.night.star)
  const voice=classroomVoice(voices,state,locale),scene=classroom(models,locale,voice,state,(name,point)=>{
   state[name]=point
   save()
@@ -62,11 +113,12 @@ function mount(ctx,React,css,images,models,voices,locales){
  if(typeof state.workspaceWater!=='boolean')state.workspaceWater=defaults.workspaceWater
  state.sceneVersion=1
  delete state.pose
+ delete state.waterStyle
  const picks={}
  const emptyScenes={}
  for(const period of ['day','night']){
   const key=period+'Pose',model=models[period]
-  emptyScenes[period]={id:'off',focus:18,room:1,still:model.empty[1],idles:['Idle_background_00']}
+  emptyScenes[period]={id:'off',focus:18,room:1,still:model.empty[1],idles:[]}
   if(!['random','off'].includes(state[key])&&!model.scenes.some(s=>s.id===state[key]))state[key]='random'
  }
  function pick(period,previous){
@@ -89,7 +141,25 @@ function mount(ctx,React,css,images,models,voices,locales){
  backdrop.id='sk-still'
  backdrop.alt=''
  backdrop.draggable=false
+ const locationSettings=solarSettings(state,locale,save)
+ function previewLighting(panel,sun=solar.position(state)){
+  const dusk=state.enabled&&state.sky==='dusk'
+  const live=state.enabled&&sun
+  panel.querySelector('[data-sk-dusk]').hidden=!dusk&&!live
+  panel.querySelector('[name=duskTime]').closest('label').hidden=!dusk
+  panel.querySelector('[data-sk-light-options]').hidden=!dusk&&state.sky!=='auto'
+  const light=dusk||live?roomLighting(state,sun):null
+  const view=panel.querySelector('[data-sk-dusk-view]')
+  view.setAttribute('aria-label',live?locale.ui.solar.preview:locale.ui.duskPreview)
+  if(live&&!light){
+   const img=view.querySelector('img'),pose=selected(sun.period)
+   const id=sun.period+pose.id
+   if(img.dataset.still!==id){img.src=pose.still;img.dataset.still=id}
+  }else delete view.querySelector('img').dataset.still
+  scene.previewLight(panel,light?selected('day'):null,light)
+ }
  function preview(panel){
+  previewLighting(panel)
   for(const el of panel.querySelectorAll('[data-period]')){
    const period=el.dataset.period
    el.dataset.skPalette=state[period+'Style']
@@ -111,7 +181,7 @@ function mount(ctx,React,css,images,models,voices,locales){
  if(state.enabled)customizeBoot(images)
  const panels=new Set()
  const gallery=expressionGallery(scene,state,save,locale)
- let screen,timer,captionTimer,room,phase,dead=false
+ let screen,timer,captionTimer,room,phase,appearance,dead=false
  function showBackdrop(period,choice){
   const id=choice.id==='off'?'empty-'+period:period+choice.id
   if(backdrop.dataset.scene===id&&backdrop.dataset.room===String(choice.room))return
@@ -128,19 +198,17 @@ function mount(ctx,React,css,images,models,voices,locales){
   screen=null
   if(!dead)voice.refresh()
  }
- function sky(){
-  const hour=new Date().getHours()
-  return state.sky==='auto'?(hour<6||hour>=21?'night':'day'):state.sky
+ function sky(sun=solar.position(state)){
+  return skyPeriod(state.sky,systemDark.matches,sun)
  }
  function detachRoom(){
   if(!room)return
-  room.style.removeProperty('--sk-dusk')
   delete room.dataset.skRoom
   delete room.dataset.skInteraction
   backdrop.remove()
   room=null
  }
- function syncRoom(){
+ function syncRoom(sun=solar.position(state)){
   const host=state.enabled?document.querySelector('[class*="_mainPanel"] [class$="_root"]:is([data-phase="hero"],[data-phase="active"])'):null
   const home=host?.dataset.phase==='hero'
   const mode=state[home?'home':'workspace']
@@ -149,43 +217,40 @@ function mount(ctx,React,css,images,models,voices,locales){
    detachRoom()
    room=target
   }
-  const period=sky(),dynamic=mode==='dynamic'
+  const period=sky(sun),dynamic=mode==='dynamic'
   if(home&&phase==='active'&&state[period+'Pose']==='random'){
    picks[period]=pick(period,picks[period])
    for(const panel of panels)preview(panel)
   }
   if(host)phase=host.dataset.phase
-  const pose=selected(period)
+  const lighting=state.enabled?roomLighting(state,sun):null
+  if(state.enabled)syncUiPalette(root,state,period,lighting)
+  const pose=selected(period),light=room&&lighting
   if(room){
    if(room.dataset.skRoom!==mode)room.dataset.skRoom=mode
    showBackdrop(period,pose)
    if(backdrop.parentNode!==room)room.prepend(backdrop)
-   const now=new Date(),hour=now.getHours()+now.getMinutes()/60
-   const dusk=state.sky==='auto'?Math.max(0,Math.min(1,(hour-18)/2,21-hour),Math.min(1,7-hour,hour-5)):0
-   room.style.setProperty('--sk-dusk',dusk.toFixed(3))
+   stillLighting(backdrop,light)
   }
-  const waves=!reduced.matches&&(home?state.motion:state.workspaceWater)
+  const motion=!reduced.matches&&state.effectStrength>0&&(home?state.motion:state.workspaceWater)
   const dutyRole=state.workspaceDuty==='daily'?state.workspaceDutyRole:state.workspaceDuty
-  scene(home?room:host,period,dynamic&&(pose.id!=='off'||waves)?pose:null,home&&state.clock,home&&state.date,home?'off':dutyRole,state.workspaceGaze)
-  water(waves&&room,period==='night',pose.focus)
+  const animated=dynamic&&(pose.id!=='off'||motion||light?.clouds&&!reduced.matches)
+  scene(home?room:host,period,animated||light?pose:null,home&&state.clock,home&&state.date,home?'off':dutyRole,state.workspaceGaze,light,!animated,motion)
+  effects(motion&&room,period==='night',pose,light)
  }
  function resetRoot(){
   delete root.dataset.sky
-  delete root.dataset.skPalette
-  document.body.style.removeProperty('--sk-caption-palette')
+  clearUiPalette(root)
   delete root.dataset.skSidebar
   delete root.dataset.skSubtitleStyle
   delete root.dataset.skCursorStyle
   delete root.dataset.skCursorSize
   delete root.dataset.skCursorEnabled
  }
- function update(){
+ function update(sun=solar.position(state)){
   syncDutyDate()
   if(state.enabled){
-   root.dataset.sky=sky()
-   root.dataset.skPalette=state[root.dataset.sky+'Style']
-   // DSH 的原生窗口按钮监听 body 样式变化，仅切换 html 配色不会刷新按钮。
-   if(root.hasAttribute('data-windows-titlebar'))document.body.style.setProperty('--sk-caption-palette',root.dataset.skPalette)
+   root.dataset.sky=sky(sun)
    root.dataset.skSidebar=state.sidebar?'show':'hide'
    root.dataset.skSubtitleStyle=state.subtitleStyle
    if(state.cursorEnabled){
@@ -198,13 +263,15 @@ function mount(ctx,React,css,images,models,voices,locales){
     delete root.dataset.skCursorSize
    }
   }else{gallery.close();resetRoot();restoreBoot();clear()}
+  appearance?.sync(root.dataset.sky)
   for(const panel of panels){
+   locationSettings.update(panel)
    preview(panel)
    for(const el of panel.querySelectorAll('input,[data-sk-select],[data-preview],[data-sk-reset-position]')){
     if(el.type==='checkbox')el.checked=state[el.name]
     else if(el.type==='range'){
      el.value=state[el.name]
-     el.nextElementSibling.value=el.value+'%'
+     showRange(el)
     }
     else if(el.dataset.skSelect){
      const value=state[el.dataset.skSelect], trigger=el.querySelector('[data-sk-select-trigger]'), current=el.querySelector('[data-sk-select-value]'), option=el.querySelector('[data-sk-select-option="'+value+'"]')
@@ -216,7 +283,7 @@ function mount(ctx,React,css,images,models,voices,locales){
    }
    gallery.update(panel)
   }
-  syncRoom()
+  syncRoom(sun)
   voice.refresh()
  }
  function save(){
@@ -264,6 +331,11 @@ function mount(ctx,React,css,images,models,voices,locales){
   introPlayed=true
   try{sessionStorage.setItem(introKey,'1')}catch{}
  }
+ function showRange(el){
+  const label=el.name==='duskTime'?lightClock(el.valueAsNumber):el.value+'%'
+  el.nextElementSibling.value=label
+  el.setAttribute('aria-valuetext',label)
+ }
  function Settings(){
   const ref=React.useRef(null)
   React.useLayoutEffect(()=>{
@@ -271,13 +343,18 @@ function mount(ctx,React,css,images,models,voices,locales){
    panel.innerHTML=settingsMarkup(locale,models)
    panel.oninput=e=>{
     const el=e.target
-    if(el.name!=='workspaceDutySize')return
-    state.workspaceDutySize=el.valueAsNumber
-    el.nextElementSibling.value=el.value+'%'
+    if(el.matches('[data-sk-lat],[data-sk-lng]'))locationSettings.cancel()
+    if(el.type!=='range')return
+    state[el.name]=el.valueAsNumber
+    showRange(el)
+    if(el.name==='bgmVolume'){voice.refresh();return}
+    if(el.name!=='workspaceDutySize'&&el.name!=='effectStrength')previewLighting(panel)
     syncRoom()
    }
    panel.onchange=e=>{
     const el=e.target
+    if(!el.name)return
+    if(el.name==='solarCity'&&el.value!==state.solarCity)locationSettings.change(panel)
     if(el.value==='random'&&el.name.endsWith('Pose')){
      const period=el.name.slice(0,-4)
      picks[period]=pick(period,selected(period))
@@ -306,12 +383,18 @@ function mount(ctx,React,css,images,models,voices,locales){
      return
     }
     const el=e.target.closest('button')
+    locationSettings.click(panel,el)
     if(el?.hasAttribute('data-sk-open-expressions'))gallery.open(el)
     if(el?.dataset.preview)play(el.dataset.preview)
     if(el?.hasAttribute('data-sk-reset-position')){state.dutyPosition=state.foregroundPosition=null;save()}
     if(el?.hasAttribute('data-reset')){Object.assign(state,defaults);save()}
    }
    panel.onkeydown=e=>{
+    if(e.key==='Enter'&&e.target.matches('[data-sk-lat],[data-sk-lng]')){
+     e.preventDefault()
+     panel.querySelector('[data-sk-apply-location]').click()
+     return
+    }
     const trigger=e.target.closest('[data-sk-select-trigger]'),option=e.target.closest('[data-sk-select-option]')
     if(trigger&&(e.key==='ArrowDown'||e.key==='ArrowUp'||e.key==='Enter'||e.key===' ')){
      e.preventDefault()
@@ -319,13 +402,20 @@ function mount(ctx,React,css,images,models,voices,locales){
      trigger.click()
      const choices=[...trigger.closest('[data-sk-select]').querySelectorAll('[data-sk-select-option]')],index=choices.findIndex(item=>item.getAttribute('aria-selected')==='true')
      choices[Math.max(0,Math.min(choices.length-1,index+(e.key==='ArrowDown'?1:-1)))]?.focus()
+    }else if(option&&['ArrowUp','ArrowDown','Home','End'].includes(e.key)){
+     e.preventDefault()
+     const choices=option.parentElement.children
+     const next={ArrowUp:option.previousElementSibling,ArrowDown:option.nextElementSibling,Home:choices[0],End:choices[choices.length-1]}
+     next[e.key]?.focus()
     }else if(option&&(e.key==='Enter'||e.key===' ')){e.preventDefault();option.click()
     }else if(e.key==='Escape'){panel.querySelectorAll('.sk-select-menu').forEach(item=>{item.hidden=true;item.previousElementSibling?.setAttribute('aria-expanded','false')})}
    }
    panels.add(panel)
    update()
    return ()=>{
+    locationSettings.cancel()
     if(gallery.owns(panel))gallery.close()
+    scene.previewLight(panel,null)
     panels.delete(panel)
     panel.replaceChildren()
     panel.oninput=panel.onchange=panel.onclick=panel.onkeydown=null
@@ -333,6 +423,11 @@ function mount(ctx,React,css,images,models,voices,locales){
   },[])
   return React.createElement('div',{className:'sk-integrated',ref})
  }
+ ctx.inject?.(['theme'],scope=>{
+  appearance=connectAppearance(scope,state,save)
+  appearance?.sync(state.enabled?sky():null)
+  return ()=>{appearance?.dispose();appearance=null}
+ })
  ctx.slots.inject('plugins.bundle.config',()=>ctx.slots.register({name:'plugins.bundle.config',key:'dsh-bluearchive-shittim-chest'},Settings))
  function shortcut(e){
   if(document.getElementById('sk-expressions')){
@@ -368,15 +463,20 @@ function mount(ctx,React,css,images,models,voices,locales){
   if(reduced.matches&&screen&&!screen.hasAttribute('data-booting'))clear()
   syncRoom()
  }
+ function onSchemeChange(){
+  if(state.enabled&&state.sky==='system')update()
+ }
  document.addEventListener('visibilitychange',onVisible)
  reduced.addEventListener('change',onMotionChange)
+ systemDark.addEventListener('change',onSchemeChange)
  playIntro()
  function syncLanguage(){
   const language=themeLanguage()
   if(language===locale.language)return
   setLanguage(language)
+  locationSettings.cancel()
   gallery.close()
-  for(const panel of panels)panel.innerHTML=settingsMarkup(locale,models)
+  for(const panel of panels)locationSettings.translate(panel,settingsMarkup(locale,models))
   voice.translate()
   update()
  }
@@ -386,11 +486,44 @@ function mount(ctx,React,css,images,models,voices,locales){
  })
  changes.observe(root,{attributes:true,attributeFilter:['lang']})
  changes.observe(document.body,{attributes:true,subtree:true,attributeFilter:['data-phase']})
+ let lastMinute
  const check=setInterval(()=>{
-  if(document.hidden)return
+  if(dead||document.hidden)return
   syncDutyDate()
-  if(state.enabled&&root.dataset.sky!==sky())update()
-  else syncRoom()
+  const sun=state.enabled?solar.position(state):null
+  if(state.enabled&&root.dataset.sky!==sky(sun))update(sun)
+  else{
+   syncRoom(sun)
+   if(sun&&panels.size){
+    const minute=Math.floor(Date.now()/60000)
+    for(const panel of panels){
+     if(lastMinute!==minute)locationSettings.update(panel)
+     previewLighting(panel,sun)
+    }
+    lastMinute=minute
+   }
+  }
  },800)
- return ()=>{dead=true;gallery.close();changes.disconnect();reduced.removeEventListener('change',onMotionChange);document.removeEventListener('visibilitychange',onVisible);clearInterval(check);clear();detachRoom();scene(null);water(false);restoreBoot();style.remove();resetRoot();document.removeEventListener('keydown',shortcut,true)}
+ return ()=>{
+  dead=true
+  locationSettings.cancel()
+  appearance?.dispose()
+  appearance=null
+  gallery.close()
+  changes.disconnect()
+  reduced.removeEventListener('change',onMotionChange)
+  systemDark.removeEventListener('change',onSchemeChange)
+  document.removeEventListener('visibilitychange',onVisible)
+  document.removeEventListener('keydown',shortcut,true)
+  clearInterval(check)
+  clear()
+  detachRoom()
+  for(const panel of panels)scene.previewLight(panel,null)
+  scene(null)
+  effects(false)
+  voice.dispose()
+  restoreBoot()
+  style.remove()
+  resetRoot()
+ }
 }
