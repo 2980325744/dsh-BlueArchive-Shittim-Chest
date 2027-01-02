@@ -1,4 +1,4 @@
-param([switch]$Remove,[string]$DshPath)
+param([switch]$Remove,[string]$DshPath,[switch]$AllowRunningDsh,[string]$DshProcessName='DeepSeek Harness')
 $ErrorActionPreference='Stop'
 $manifest=Get-Content -LiteralPath (Join-Path $PSScriptRoot 'package.json') -Raw -Encoding UTF8 | ConvertFrom-Json
 $pluginName=$manifest.name
@@ -16,6 +16,9 @@ if(!$dsh){
 if(!$dsh -or !(Test-Path -LiteralPath $dsh -PathType Leaf)){throw 'DSH CLI not found. Add dsh.cmd to PATH or pass -DshPath.'}
 $base=if($env:DSH_HOME){$env:DSH_HOME}else{Join-Path $HOME '.dsh'}
 $dest=Join-Path $base "local-plugins\$pluginName"
+if(!$AllowRunningDsh -and (Get-Process -Name $DshProcessName -ErrorAction SilentlyContinue)){
+    throw 'DeepSeek Harness is running. Fully quit it from the system tray before installing or removing the plugin, then run this script again.'
+}
 if($Remove){
     & $dsh plugin --profile desktop remove $pluginName
     if($LASTEXITCODE){throw 'DSH remove failed'}
@@ -87,5 +90,4 @@ if((Get-Content -LiteralPath "$dest\package.json" -Raw -Encoding UTF8 | ConvertF
 & $dsh plugin --profile desktop add "link:$dest"
 if($LASTEXITCODE){throw 'DSH installation failed'}
 Write-Output 'Restart DeepSeek Harness to apply Shittim.'
-
 

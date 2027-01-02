@@ -34,10 +34,17 @@ if($args[3] -eq 'add'){
     New-Item -ItemType Junction -Path "$env:DSH_HOME/profiles/desktop/node_modules/$(Split-Path $target -Leaf)" -Target $target | Out-Null
 }
 exit 0""")
-        def installer(*args,success=True):
-            result=run(['powershell.exe','-NoProfile','-File',root/'install.ps1','-DshPath',cli,*args],
+        def run_installer(*args,allow_running=True):
+            options=['-AllowRunningDsh'] if allow_running else []
+            return run(['powershell.exe','-NoProfile','-File',root/'install.ps1','-DshPath',cli,*options,*args],
                        env=dict(os.environ,DSH_HOME=str(home)),capture_output=True,timeout=30)
+        def installer(*args,success=True):
+            result=run_installer(*args)
             assert (result.returncode==0)==success,(result.stdout,result.stderr)
+        blocked=run_installer('-DshProcessName','powershell',allow_running=False)
+        assert blocked.returncode!=0 and b'DeepSeek Harness is running' in blocked.stderr,(blocked.stdout,blocked.stderr)
+        assert not (home/'args.txt').exists() and not os.path.lexists(link) and not any(target.iterdir()),(
+            blocked.stdout,blocked.stderr)
         for leftovers in (False,True):
             if leftovers:
                 target.mkdir()
