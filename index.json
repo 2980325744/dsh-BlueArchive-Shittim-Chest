@@ -38,12 +38,12 @@
    },
    "versions": [
     {
-     "version": "0.6.6",
-     "publishTimestamp": 1798868771,
+     "version": "0.7.0",
+     "publishTimestamp": 1798876385,
      "source": {
       "type": "git",
       "url": "https://github.com/2980325744/dsh-BlueArchive-Shittim-Chest",
-      "commit": "c22e2a6b48542a12d1cf94e0e3e34d1d5704e27e"
+      "commit": "81170512ef107608f591cfba9f65fd5e1ead7121"
      }
     }
    ]
