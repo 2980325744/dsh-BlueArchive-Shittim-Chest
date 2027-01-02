@@ -1,6 +1,60 @@
 import json
+import os
 import re
+from pathlib import Path
+from shutil import copyfile
+from subprocess import run
+from tempfile import TemporaryDirectory
 from .shared import base
+
+
+def check_installer():
+    if os.name!='nt':
+        return
+    with TemporaryDirectory(prefix='sk installer ') as temp:
+        root=Path(temp)
+        home=root/'dsh'
+        package=root/'dist'
+        name='dsh-test-theme'
+        target=home/'local-plugins'/name
+        link=home/'profiles/desktop/node_modules'/name
+        target.mkdir(parents=True)
+        link.parent.mkdir(parents=True)
+        package.mkdir()
+        copyfile(base/'install.ps1',root/'install.ps1')
+        for folder in (root,package):
+            (folder/'package.json').write_text(json.dumps({'name':name}))
+            (folder/'README.md').write_text('test plugin')
+            (folder/'LICENSE').write_text('test license')
+        (package/'client.js').touch()
+        cli=root/'dsh.ps1'
+        cli.write_text("""[IO.File]::WriteAllLines("$env:DSH_HOME/args.txt",[string[]]$args)
+if($args[3] -eq 'add'){
+    $target=$args[4].Substring(5)
+    New-Item -ItemType Junction -Path "$env:DSH_HOME/profiles/desktop/node_modules/$(Split-Path $target -Leaf)" -Target $target | Out-Null
+}
+exit 0""")
+        def installer(*args,success=True):
+            result=run(['powershell.exe','-NoProfile','-File',root/'install.ps1','-DshPath',cli,*args],
+                       env=dict(os.environ,DSH_HOME=str(home)),capture_output=True,timeout=30)
+            assert (result.returncode==0)==success,(result.stdout,result.stderr)
+        for leftovers in (False,True):
+            if leftovers:
+                target.mkdir()
+                for file in ('README.md','LICENSE'):
+                    copyfile(root/file,target/file)
+            installer()
+            assert (home/'args.txt').read_text(encoding='utf8').splitlines()==['plugin','--profile','desktop','add','link:'+str(target)]
+            assert link.resolve()==target and (target/'client.js').is_file()
+            installer('-Remove')
+            assert (home/'args.txt').read_text(encoding='utf8').splitlines()==['plugin','--profile','desktop','remove',name]
+            assert not target.exists() and not os.path.lexists(link)
+        target.mkdir()
+        for file,content in [('custom.txt','keep'),('README.md','user notes'),('package.json','{"name":"other"}')]:
+            (target/file).write_text(content)
+            installer(success=False)
+            assert (target/file).read_text()==content and not (target/'client.js').exists()
+            (target/file).unlink()
 
 
 def check_project_assets():

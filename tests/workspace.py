@@ -6,19 +6,35 @@ from .loading import check_boot,check_loading_rings,check_login_exit,dsh_corners
 
 def check_plugin_controls(page):
     css=page.locator('style').evaluate_all("es=>es.find(e=>e.textContent.includes('#sk-start{')).textContent")
-    probe=page.context.browser.new_page()
+    probe=page.context.browser.new_page(reduced_motion='reduce')
     probe.set_content('''<style>
         body{--dsw-alias-button-primary-fill:#006ca4;--dsw-alias-button-primary-hover:#43454a;--dsw-alias-label-primary-foreground:#fff;--dsw-menu-surface-fill:#fcfdfe;--dsw-alias-menu-icon:#353638}
         .mock_primary{background:var(--dsw-alias-button-primary-fill);color:var(--dsw-alias-label-primary-foreground)}
         .mock_primary:hover:not(:disabled){background:var(--dsw-alias-button-primary-hover)}
         .mock_material{background:var(--dsw-menu-surface-fill)}
         .mock_menuIcon{color:var(--dsw-alias-menu-icon)}
+        body[data-ds-dark-theme]{--dsw-alias-label-primary:#eee;--dsw-specific-sidebar-fill:#1b1b1b;--dsw-alias-bg-layer-2:#2b2b2b;--dsw-alias-bg-mask-1:#0008}
+        .mock_frame::before{content:'';background:var(--dsw-specific-sidebar-fill)}
+        .mock_mask{background:var(--dsw-alias-bg-mask-1);backdrop-filter:var(--dsw-mask-blur)}
+        .mock_settingsDialog{color:var(--dsw-alias-label-primary);background:var(--dsw-alias-bg-layer-2)}
+        .mock_navCell{color:var(--dsw-alias-label-primary);background:var(--dsw-specific-sidebar-nav-item-active)}
+        .mock_card{background:var(--dsw-alias-settings-card-fill);border:1px solid var(--dsw-alias-settings-card-stroke)}
         </style><section data-plugin-panel class="mock_mainPanel"><div data-plugin-toolbar class="mock_toolbar mock_layout">
         <span class="mock_addGroup" role="group"><button class="mock_primary"><span class="mock_toolbarLabel">添加插件</span></button><button class="mock_primary" aria-haspopup="menu" aria-expanded="false">⌄</button></span>
         <button class="mock_primary" id="unrelated-action">其他操作</button></div></section>
-        <div role="menu" class="mock_addMenu"><div class="mock_material"><button role="menuitem"><span class="mock_menuIcon">＋</span>安装第三方插件</button></div></div>''')
+        <div role="menu" class="mock_addMenu"><div class="mock_material"><button role="menuitem"><span class="mock_menuIcon">＋</span>安装第三方插件</button></div></div>
+        <div class="mock_frame"></div>
+        <div role="presentation"><div class="mock_mask"></div>
+          <div role="dialog" data-shortcut-modal="settings" class="mock_settingsDialog">
+            <button class="mock_navCell" aria-current="true">账户与余额</button>
+            <div class="mock_card"><input placeholder="搜索"><a class="mock_primary">充值</a></div>
+          </div>
+        </div>''')
+    probe.locator('body').evaluate("e=>e.setAttribute('data-ds-dark-theme','')")
     probe.add_style_tag(content=css)
     buttons=probe.locator('[role=group] button')
+    dialog=probe.get_by_role('dialog')
+    frame=probe.locator('.mock_frame')
     def color(element,property):
         return element.evaluate('''(e,p)=>{const c=document.createElement('canvas');c.width=c.height=1;const x=c.getContext('2d');x.fillStyle=getComputedStyle(e)[p];x.fillRect(0,0,1,1);return [...x.getImageData(0,0,1,1).data]}''',property)
     def contrast(first,second):
@@ -34,6 +50,16 @@ def check_plugin_controls(page):
     for period,palettes in [('day',['ocean','mint','peach']),('night',['deep','violet','tide'])]:
         for palette in palettes:
             probe.locator('html').evaluate('(e,p)=>{e.dataset.sky=p[0];e.dataset.skPalette=p[1]}',[period,palette])
+            caption=frame.evaluate("e=>getComputedStyle(e,'::before').backgroundColor")
+            assert caption==dialog.locator('input').evaluate("e=>getComputedStyle(e).backgroundColor"),palette
+            assert dialog.evaluate("e=>getComputedStyle(e).colorScheme")==('dark' if period=='night' else 'light')
+            assert color(dialog,'color')==color(dialog.locator('.mock_navCell'),'color')==color(probe.locator('section'),'color')
+            assert contrast(color(dialog,'color'),color(dialog,'backgroundColor'))>=4.5,palette
+            primary=dialog.locator('.mock_primary')
+            assert contrast(color(primary,'color'),color(primary,'backgroundColor'))>=4.5,palette
+            assert color(dialog.locator('.mock_card'),'backgroundColor')[3]>230
+            assert color(dialog.locator('.mock_navCell'),'backgroundColor')[3]>0
+            assert probe.locator('.mock_mask').evaluate('e=>getComputedStyle(e).backdropFilter')=='blur(5px)'
             assert color(probe.locator('[data-plugin-toolbar]'),'backgroundColor')==color(probe.locator('section'),'backgroundColor'),palette
             for button in buttons.all():
                 probe.mouse.move(1000,500)
@@ -52,6 +78,9 @@ def check_plugin_controls(page):
             assert menu.evaluate("e=>getComputedStyle(e).getPropertyValue('--dsw-menu-surface-fill').trim()===getComputedStyle(e).getPropertyValue('--paper').trim()"),palette
             assert menu.locator('.mock_menuIcon').evaluate("e=>getComputedStyle(e).getPropertyValue('--dsw-alias-menu-icon').trim()===getComputedStyle(e).getPropertyValue('--ink').trim()"),palette
     probe.locator('html').evaluate('e=>{delete e.dataset.sky;delete e.dataset.skPalette}')
+    assert frame.evaluate("e=>getComputedStyle(e,'::before').backgroundColor")=='rgb(27, 27, 27)'
+    assert color(dialog,'backgroundColor')==[43,43,43,255]
+    assert probe.locator('.mock_mask').evaluate('e=>getComputedStyle(e).backdropFilter')=='none'
     buttons.first.hover()
     assert color(buttons.first,'backgroundColor')[:3]==[67,69,74]
     assert color(buttons.first,'color')[:3]==[255,255,255]
@@ -75,6 +104,12 @@ def check_workspace(browser):
     page.evaluate("""localStorage.setItem('shittim-v2',JSON.stringify({nightPose:'01',dayPose:'00'}))
         window.originalRandom=Math.random
         Math.random=()=>.999""")
+    page.evaluate("""()=>{
+      document.documentElement.setAttribute('data-windows-titlebar','')
+      new MutationObserver(()=>{
+        window.captionFill=getComputedStyle(document.body).getPropertyValue('--dsw-specific-sidebar-fill').trim()
+      }).observe(document.body,{attributes:true,attributeFilter:['style']})
+    }""")
     page.add_script_tag(path=base/'dist/client.js')
     page.wait_for_selector('#sk-start',timeout=5000)
     assert page.evaluate("sessionStorage.getItem('shittim-intro-played-v1')")=='1'
@@ -84,22 +119,6 @@ def check_workspace(browser):
     page.locator('.sk-integrated').evaluate("e=>e.style.display='block'")
     assert page.locator('.sk-integrated').evaluate("e=>getComputedStyle(e).color")=='rgb(225, 246, 255)'
     assert page.locator('.sk-integrated').evaluate("e=>getComputedStyle(e).backgroundColor")=='rgb(10, 33, 60)'
-    page.evaluate("""()=>{
-      const style=document.createElement('style')
-      style.id='mock-settings-style'
-      style.textContent='body{--dsw-alias-label-primary:rgb(17,17,17);--dsw-alias-bg-layer-2:rgb(255,255,255)}.mock_settingsDialog{color:rgb(17,17,17);background:rgb(255,255,255)}'
-      document.head.append(style)
-      const dialog=document.createElement('div')
-      dialog.setAttribute('role','dialog')
-      dialog.dataset.shortcutModal='settings'
-      dialog.className='mock_settingsDialog'
-      dialog.textContent='原生设置'
-      document.body.append(dialog)
-    }""")
-    assert page.locator('.mock_settingsDialog').evaluate("e=>getComputedStyle(e).color")=='rgb(17, 17, 17)'
-    assert page.locator('.mock_settingsDialog').evaluate("e=>getComputedStyle(e).backgroundColor")=='rgb(255, 255, 255)'
-    page.locator('.mock_settingsDialog').evaluate('e=>e.remove()')
-    page.locator('#mock-settings-style').evaluate('e=>e.remove()')
     page.add_style_tag(content='body{--dsw-alias-label-primary:#0f1115;--dsw-alias-label-secondary:#61666b;--dsw-alias-bg-base:#fff;color:var(--dsw-alias-label-primary)}body[data-ds-dark-theme]{--dsw-alias-label-primary:#eee;--dsw-alias-label-secondary:#aaa;--dsw-alias-bg-base:#111}')
     page.locator('html').evaluate("e=>e.style.colorScheme='light'")
     assert page.locator('.sk-integrated').evaluate('e=>getComputedStyle(e).color')=='rgb(225, 246, 255)'
@@ -259,6 +278,7 @@ def check_workspace(browser):
         set_option('sky',period)
         for palette in palettes:
             set_option(period+'Style',palette)
+            assert page.evaluate("window.captionFill===getComputedStyle(document.body).getPropertyValue('--side').trim()"),palette
             assert fade.evaluate("e=>getComputedStyle(e).backgroundImage")=='none'
             assert page.locator('body').evaluate("e=>getComputedStyle(e).getPropertyValue('--dsw-alias-label-primary').trim()===getComputedStyle(e).getPropertyValue('--ink').trim()")
             assert page.locator('.sk-integrated [data-preview=day]').evaluate('e=>getComputedStyle(e).color')=='rgb(18, 74, 115)'
@@ -270,6 +290,7 @@ def check_workspace(browser):
     scrollport.evaluate("e=>e.removeAttribute('data-sidebar-scrollport')")
     assert scrollport.evaluate("e=>getComputedStyle(e).maskImage")=='none'
     set_option('enabled',False)
+    assert page.evaluate("window.captionFill")==''
     assert page.locator('html').get_attribute('data-sk-cursor-style') is None
     assert page.locator('html').get_attribute('data-sk-cursor-size') is None
     assert 'linear-gradient' in fade.evaluate("e=>getComputedStyle(e).backgroundImage")
@@ -746,8 +767,7 @@ def check_workspace(browser):
             check_loading_rings(page)
             assert page.locator('#sk-start button').count()==0
             assert '跳过' not in page.locator('#sk-start').inner_text()
-            if loading=='classic':
-                check_login_exit(page)
+            check_login_exit(page)
             page.keyboard.press('Escape')
             assert page.locator('#sk-start').count()==0
         page.keyboard.press('Alt+Shift+s')

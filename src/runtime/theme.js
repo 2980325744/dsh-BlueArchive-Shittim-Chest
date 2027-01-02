@@ -111,7 +111,7 @@ function mount(ctx,React,css,images,models,voices,locales){
  if(state.enabled)customizeBoot(images)
  const panels=new Set()
  const gallery=expressionGallery(scene,state,save,locale)
- let screen,timer,room,phase,dead=false
+ let screen,timer,captionTimer,room,phase,dead=false
  function showBackdrop(period,choice){
   const id=choice.id==='off'?'empty-'+period:period+choice.id
   if(backdrop.dataset.scene===id&&backdrop.dataset.room===String(choice.room))return
@@ -122,8 +122,9 @@ function mount(ctx,React,css,images,models,voices,locales){
  }
  function clear(){
   clearTimeout(timer)
+  clearTimeout(captionTimer)
   if(!screen)return
-  screen.remove()
+  removeLoading(screen)
   screen=null
   if(!dead)voice.refresh()
  }
@@ -171,6 +172,7 @@ function mount(ctx,React,css,images,models,voices,locales){
  function resetRoot(){
   delete root.dataset.sky
   delete root.dataset.skPalette
+  document.body.style.removeProperty('--sk-caption-palette')
   delete root.dataset.skSidebar
   delete root.dataset.skSubtitleStyle
   delete root.dataset.skCursorStyle
@@ -181,7 +183,9 @@ function mount(ctx,React,css,images,models,voices,locales){
   syncDutyDate()
   if(state.enabled){
    root.dataset.sky=sky()
-   root.dataset.skPalette=state[sky()+'Style']
+   root.dataset.skPalette=state[root.dataset.sky+'Style']
+   // DSH 的原生窗口按钮监听 body 样式变化，仅切换 html 配色不会刷新按钮。
+   if(root.hasAttribute('data-windows-titlebar'))document.body.style.setProperty('--sk-caption-palette',root.dataset.skPalette)
    root.dataset.skSidebar=state.sidebar?'show':'hide'
    root.dataset.skSubtitleStyle=state.subtitleStyle
    if(state.cursorEnabled){
@@ -221,38 +225,44 @@ function mount(ctx,React,css,images,models,voices,locales){
   update()
   for(const panel of panels)panel.querySelector('footer span').textContent=result
  }
- function play(period=sky(),pending=null){
+ function play(period=sky(),pending=null,exitOnly=false){
   if(!state.enabled||dead||document.hidden)return
   clear()
   const layer=pending||loadingScreen(images,period,state.loading)
   screen=layer
-  const quick=layer.dataset.loading==='quick'
   function finish(){
    if(screen!==layer)return
+   if(pending&&reduced.matches){clear();return}
+   const quick=layer.dataset.loading==='quick'
+   const duration=quick?480:840
    const elapsed=pending?performance.now()-Number(layer.dataset.booting):0
-   const lead=Math.min(quick?918:2400,elapsed)
-   layer.style.setProperty('--sk-lead',-lead+'ms')
+   const delay=exitOnly?0:Math.max(0,(quick?1350:3000)-duration-elapsed)
+   layer.style.setProperty('--sk-duration',duration+'ms')
+   layer.style.setProperty('--sk-delay',delay+'ms')
    delete layer.dataset.booting
-   layer.onanimationend=e=>{if(e.target===layer)clear()}
-   timer=setTimeout(clear,(quick?1550:3200)-lead)
+   layer.onanimationend=e=>{if(e.target===layer&&e.animationName==='sk-exit'&&screen===layer)clear()}
+   if(root.hasAttribute('data-windows-titlebar')&&!reduced.matches){
+    captionTimer=setTimeout(()=>document.body.style.setProperty('--sk-loading-ink','var(--ink)'),delay+duration*.55)
+   }
+   timer=setTimeout(clear,delay+duration+200)
   }
   layer.onclick=clear
   if(pending){
    layer.addEventListener('sk-boot-ready',finish,{once:true})
    layer.addEventListener('sk-boot-cancel',()=>{if(screen===layer)clear()},{once:true})
   }else{
-   document.body.append(layer)
+   showLoading(layer)
    finish()
   }
   voice.refresh()
  }
  function playIntro(){
-  if(introPlayed||!state.intro||!state.enabled||dead||document.hidden)return
+  if(!state.intro||!state.enabled||dead||document.hidden)return
   const boot=document.querySelector('#sk-start[data-booting]')
-  if(!boot&&document.querySelector('[data-dsh-boot]'))return
+  if(!boot&&(introPlayed||document.querySelector('[data-dsh-boot]')))return
+  play(sky(),boot,introPlayed)
   introPlayed=true
   try{sessionStorage.setItem(introKey,'1')}catch{}
-  play(sky(),boot)
  }
  function Settings(){
   const ref=React.useRef(null)
@@ -354,8 +364,12 @@ function mount(ctx,React,css,images,models,voices,locales){
    if(!document.querySelector('dialog[open]'))playIntro()
   }
  }
+ function onMotionChange(){
+  if(reduced.matches&&screen&&!screen.hasAttribute('data-booting'))clear()
+  syncRoom()
+ }
  document.addEventListener('visibilitychange',onVisible)
- reduced.addEventListener('change',syncRoom)
+ reduced.addEventListener('change',onMotionChange)
  playIntro()
  function syncLanguage(){
   const language=themeLanguage()
@@ -378,5 +392,5 @@ function mount(ctx,React,css,images,models,voices,locales){
   if(state.enabled&&root.dataset.sky!==sky())update()
   else syncRoom()
  },800)
- return ()=>{dead=true;gallery.close();changes.disconnect();reduced.removeEventListener('change',syncRoom);document.removeEventListener('visibilitychange',onVisible);clearInterval(check);clear();detachRoom();scene(null);water(false);restoreBoot();style.remove();resetRoot();document.removeEventListener('keydown',shortcut,true)}
+ return ()=>{dead=true;gallery.close();changes.disconnect();reduced.removeEventListener('change',onMotionChange);document.removeEventListener('visibilitychange',onVisible);clearInterval(check);clear();detachRoom();scene(null);water(false);restoreBoot();style.remove();resetRoot();document.removeEventListener('keydown',shortcut,true)}
 }

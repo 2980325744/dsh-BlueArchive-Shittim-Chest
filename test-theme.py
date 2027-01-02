@@ -1,6 +1,6 @@
 from playwright.sync_api import sync_playwright
 from tests.shared import errors
-from tests.package import check_project_assets,check_discovery_metadata,check_overviews
+from tests.package import check_installer,check_project_assets,check_discovery_metadata,check_overviews
 from tests.loading import check_loading_handoff
 from tests.localization import check_locales,check_language_switch
 from tests.interactions import check_drag_and_size,check_expression_rules,check_expression_interactions,check_expression_gallery
@@ -10,6 +10,7 @@ from tests.workspace import check_workspace
 
 
 def main():
+    check_installer()
     check_project_assets()
     check_discovery_metadata()
     check_overviews()

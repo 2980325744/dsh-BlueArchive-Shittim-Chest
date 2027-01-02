@@ -26,6 +26,16 @@ function loadingScreen(images,period,mode){
  return screen
 }
 
+function showLoading(screen){
+ document.body.append(screen)
+ document.body.style.setProperty('--sk-loading-ink',screen.dataset.period==='day'?'#174d6b':'#493678')
+}
+
+function removeLoading(screen){
+ screen.remove()
+ if(!document.getElementById('sk-start'))document.body.style.removeProperty('--sk-loading-ink')
+}
+
 function customizeBoot(images){
  const spinner=document.querySelector('[data-dsh-boot] > div > [data-dsh-boot-spinner]')
  if(!spinner)return
@@ -46,7 +56,7 @@ function customizeBoot(images){
  screen.dataset.booting=performance.now()
  card.dataset.skBoot=period
  wordmark.textContent=images.text.brand
- document.body.append(screen)
+ showLoading(screen)
  function restore(){
   observer.disconnect()
   card.removeEventListener('sk-restore-boot',restore)
@@ -54,7 +64,7 @@ function customizeBoot(images){
   if(wordmark.textContent===images.text.brand)wordmark.textContent=originalBrand
   if(screen.hasAttribute('data-booting')){
    screen.dispatchEvent(new Event('sk-boot-cancel'))
-   screen.remove()
+   removeLoading(screen)
   }
  }
  function sync(){

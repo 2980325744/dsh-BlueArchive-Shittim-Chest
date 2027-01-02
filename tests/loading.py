@@ -84,14 +84,34 @@ def check_loading_handoff(browser):
     page.goto((base/'dist').as_uri()+'/')
     rows=boot_injections()
     host='<div data-dsh-boot><div><div>HARNESS</div><div data-dsh-boot-spinner style="--dsh-boot-arc:144deg"></div><div>Loading plugins…</div></div></div>'
+    transparent='rgba(0, 0, 0, 0)'
+    splash={'night':[transparent,'rgb(73, 54, 120)'],'day':[transparent,'rgb(23, 77, 107)']}
+    workspace={'night':['rgb(10, 33, 60)','rgb(225, 246, 255)'],'day':['rgb(228, 244, 255)','rgb(17, 60, 103)']}
+    def check_caption(expected):
+        colors=page.evaluate("window.captions.at(-1)")
+        assert colors==expected,(colors,expected)
     def start(period='night',mode='classic',intro=True):
-        page.set_content("""<style>body{margin:0;background:#123}</style><div id="host"></div>
+        page.set_content("""<html data-windows-titlebar><style>
+            body{margin:0;background:#123;--dsw-specific-sidebar-fill:#1b1b1b;--dsw-alias-label-primary:#eee}
+            </style><div id="host"></div>
             <script>window.__ModuleLoader__={load({factory}){
               factory(()=>({})).apply({slots:{inject(){}},effect(f){window.dispose=f()}})
             }}</script>""")
         page.evaluate("""prefs=>{
             sessionStorage.clear()
             localStorage.setItem('shittim-v2',JSON.stringify(prefs))
+            const probe=document.createElement('span')
+            probe.style.cssText='position:fixed;visibility:hidden;pointer-events:none;background-color:var(--dsw-specific-sidebar-fill);color:var(--dsw-alias-label-primary)'
+            document.body.append(probe)
+            window.captions=[]
+            const sync=()=>{
+                const style=getComputedStyle(probe)
+                captions.push([style.backgroundColor,style.color])
+            }
+            const observer=new MutationObserver(sync)
+            observer.observe(document.body,{attributes:true,attributeFilter:['data-ds-dark-theme','style']})
+            observer.observe(document.head,{childList:true,subtree:true,characterData:true})
+            sync()
         }""",dict(sky=period,loading=mode,intro=intro,voice=False,home='native',workspace='native'))
         for row in rows:
             if row['kind']=='style':
@@ -100,6 +120,7 @@ def check_loading_handoff(browser):
                 page.add_script_tag(content=row['text'])
         page.evaluate("html=>document.querySelector('#host').innerHTML=html",host)
         page.wait_for_selector('#sk-start[data-booting]')
+        check_caption(splash[period])
         page.evaluate("""()=>{
             window.before=document.getElementById('sk-start')
             window.orbit=before.querySelector('.sk-ray').getAnimations()[0]
@@ -113,6 +134,7 @@ def check_loading_handoff(browser):
         check_loading_rings(page)
         page.screenshot(path=out/('sk-pending-'+period+'.png'))
         page.add_script_tag(path=base/'dist/client.js')
+        check_caption(splash[period])
         assert page.locator('#sk-start').count()==1
         assert page.evaluate('before.isConnected && before.getAnimations().length===0')
         assert page.evaluate("""async ()=>{
@@ -122,54 +144,101 @@ def check_loading_handoff(browser):
             const screen=document.getElementById('sk-start')
             return screen===before && !screen.hasAttribute('data-booting') &&
                 screen.querySelector('.sk-ray').getAnimations()[0]===orbit &&
+                screen.getAnimations()[0].effect.getTiming().delay===0 &&
                 getComputedStyle(screen).opacity==='1' &&
                 getComputedStyle(screen).getPropertyValue('--sk-progress')==='360deg'
         }""")
         page.wait_for_selector('#sk-start',state='detached',timeout=1600)
+        check_caption(workspace[period])
+        assert [transparent,workspace[period][1]] in page.evaluate('captions')
         page.evaluate('dispose()')
+    start()
+    page.evaluate("sessionStorage.setItem('shittim-intro-played-v1','1')")
+    page.add_script_tag(path=base/'dist/client.js')
+    page.evaluate("before.dataset.booting=performance.now();document.querySelector('#host').remove()")
+    assert page.evaluate("before.isConnected && before.getAnimations()[0].effect.getTiming().delay===0")
+    page.keyboard.press('Escape')
+    assert not page.locator('#sk-start').count()
+    check_caption(workspace['night'])
+    page.keyboard.press('Alt+Shift+s')
+    page.wait_for_selector('#sk-start')
+    check_caption(splash['night'])
+    page.emulate_media(reduced_motion='reduce')
+    page.wait_for_selector('#sk-start',state='detached',timeout=1000)
+    check_caption(workspace['night'])
+    page.emulate_media(reduced_motion='no-preference')
+    page.evaluate('dispose()')
+    start()
+    page.emulate_media(reduced_motion='reduce')
+    page.add_script_tag(path=base/'dist/client.js')
+    page.evaluate("document.querySelector('#host').remove()")
+    assert not page.locator('#sk-start').count()
+    check_caption(workspace['night'])
+    page.evaluate('dispose()')
+    page.emulate_media(reduced_motion='no-preference')
     start()
     page.add_script_tag(path=base/'dist/client.js')
     page.evaluate("document.querySelector('[data-dsh-boot]>div').textContent='Missing dependency'")
     assert not page.locator('#sk-start').count()
+    check_caption(workspace['night'])
     assert page.get_by_text('Missing dependency').is_visible()
     page.evaluate('dispose()')
     start(intro=False)
     page.add_script_tag(path=base/'dist/client.js')
     page.evaluate("document.querySelector('[data-dsh-boot]').remove()")
     assert not page.locator('#sk-start').count()
+    check_caption(workspace['night'])
     assert not page.evaluate("sessionStorage.getItem('shittim-intro-played-v1')")
     page.evaluate('dispose()')
     start()
     page.add_script_tag(path=base/'dist/client.js')
     page.evaluate('dispose()')
     assert not page.locator('#sk-start').count()
+    check_caption(['rgb(27, 27, 27)','rgb(238, 238, 238)'])
     assert page.locator('[data-dsh-boot]>div>div').first.inner_text()=='HARNESS'
     page.close()
 
 
 def check_login_exit(page):
-    frames=page.locator('#sk-start').evaluate("""e=>{
+    mode,duration,total,frames=page.locator('#sk-start').evaluate("""e=>{
         const animations=e.getAnimations({subtree:true})
         for(const animation of animations)animation.pause()
-        const label=e.querySelector('.sk-load')
-        return [2350,2580,2770,2940].map(ms=>{
-            for(const animation of animations)animation.currentTime=ms
+        const {delay,duration}=e.getAnimations()[0].effect.getTiming()
+        const label=e.querySelector('.sk-load'),plate=e.querySelector('.sk-plate')
+        const emblem=e.querySelector('.sk-emblem'),field=e.querySelector('.sk-field')
+        const frames=[0,.21,.48,.76,.96].map(fraction=>{
+            for(const animation of animations)animation.currentTime=delay+duration*fraction
             const rect=e.getBoundingClientRect(),style=getComputedStyle(e)
+            const ripple=getComputedStyle(emblem,'::after')
             const centerX=rect.x+rect.width/2,centerY=rect.y+rect.height/2
             return {
                 scale:rect.width/innerWidth,
                 transform:style.transform,
                 opacity:Number(style.opacity),
                 label:Number(getComputedStyle(label).opacity),
+                focus:plate.getBoundingClientRect().width/plate.offsetWidth,
+                ripple:ripple.transform==='none'?0:new DOMMatrix(ripple.transform).a,
+                glow:Number(ripple.opacity),
+                reveal:parseFloat(getComputedStyle(field).getPropertyValue('--sk-reveal')),
                 centered:Math.abs(centerX-innerWidth/2)<1&&Math.abs(centerY-innerHeight/2)<1,
                 covers:style.clipPath==='none'&&e.contains(document.elementFromPoint(0,0))
                     &&e.contains(document.elementFromPoint(innerWidth-1,innerHeight-1))
             }
         })
+        return [e.dataset.loading,duration,delay+duration,frames]
     }""")
-    hold,back,forward,end=frames
+    hold,focus,opening,fade,end=frames
     assert all(abs(f['scale']-1)<.01 for f in frames),frames
-    assert hold['opacity']==back['opacity']==1>forward['opacity']>end['opacity']>=0,frames
+    assert hold['opacity']==focus['opacity']==1>opening['opacity']>fade['opacity']>end['opacity']>=0,frames
+    assert end['opacity']<.02 and hold['label']==1>focus['label']>opening['label']==0,frames
     assert all(f['transform']=='none' for f in frames),frames
-    assert hold['label']==1 and forward['label']==0,frames
     assert all(f['centered'] and f['covers'] for f in frames),frames
+    if mode=='classic':
+        assert total==3000 and duration>=750
+        assert .96<focus['focus']<1<opening['focus']<fade['focus'],frames
+        assert focus['glow']>opening['glow']>fade['glow']>=0,frames
+        assert focus['ripple']<opening['ripple']<fade['ripple'],frames
+        assert focus['reveal']==0<opening['reveal']<fade['reveal']<end['reveal'],frames
+    else:
+        assert total==1350 and duration<600
+        assert all(abs(f['focus']-1)<.01 and not f['ripple'] for f in frames),frames

@@ -1,5 +1,8 @@
 param([switch]$Remove,[string]$DshPath)
 $ErrorActionPreference='Stop'
+$manifest=Get-Content -LiteralPath (Join-Path $PSScriptRoot 'package.json') -Raw -Encoding UTF8 | ConvertFrom-Json
+$pluginName=$manifest.name
+if(!$pluginName -or $pluginName -cnotmatch '^[a-z0-9][a-z0-9._-]*$'){throw 'Invalid plugin name in package.json'}
 $dsh=$DshPath
 if(!$dsh){
     $command=Get-Command dsh.cmd -ErrorAction SilentlyContinue
@@ -12,12 +15,16 @@ if(!$dsh){
 }
 if(!$dsh -or !(Test-Path -LiteralPath $dsh -PathType Leaf)){throw 'DSH CLI not found. Add dsh.cmd to PATH or pass -DshPath.'}
 $base=if($env:DSH_HOME){$env:DSH_HOME}else{Join-Path $HOME '.dsh'}
-$dest=Join-Path $base 'local-plugins\dsh-bluearchive-shittim-chest'
+$dest=Join-Path $base "local-plugins\$pluginName"
 if($Remove){
-    & $dsh plugin --profile desktop remove dsh-bluearchive-shittim-chest
+    & $dsh plugin --profile desktop remove $pluginName
     if($LASTEXITCODE){throw 'DSH remove failed'}
-    if((Test-Path -LiteralPath "$dest\package.json") -and !(Get-Item -LiteralPath $dest).LinkType -and (Get-Content -LiteralPath "$dest\package.json" -Raw -Encoding UTF8 | ConvertFrom-Json).name -eq 'dsh-bluearchive-shittim-chest'){
-        foreach($file in 'client.js','index.js','cordis.patch.yml','icon.svg','overview.zh.md','overview.en.md','SPINE-LICENSE.txt','CURSORS-LICENSE.txt','package.json'){
+    $link=Get-Item -LiteralPath (Join-Path $base "profiles\desktop\node_modules\$pluginName") -Force -ErrorAction SilentlyContinue
+    if($link.LinkType -eq 'Junction' -and $link.Target -contains $dest){
+        [IO.Directory]::Delete($link.FullName,$false)
+    }
+    if((Test-Path -LiteralPath "$dest\package.json") -and !(Get-Item -LiteralPath $dest).LinkType -and (Get-Content -LiteralPath "$dest\package.json" -Raw -Encoding UTF8 | ConvertFrom-Json).name -eq $pluginName){
+        foreach($file in 'client.js','index.js','cordis.patch.yml','icon.svg','overview.zh.md','overview.en.md','README.md','LICENSE','SPINE-LICENSE.txt','CURSORS-LICENSE.txt','package.json'){
             $path=Join-Path $dest $file
             if(Test-Path -LiteralPath $path -PathType Leaf){Remove-Item -LiteralPath $path -Force}
         }
@@ -47,22 +54,36 @@ if($Remove){
     Write-Output 'Shittim removed. Restart DeepSeek Harness.'
     exit
 }
-if((Test-Path -LiteralPath $dest) -and !(Test-Path -LiteralPath "$dest\package.json")){throw 'Target directory already exists'}
-$package=Join-Path $PSScriptRoot 'dist'
 if(Test-Path -LiteralPath $dest){
-    if((Get-Item -LiteralPath $dest).LinkType -or (Get-Content -LiteralPath "$dest\package.json" -Raw -Encoding UTF8 | ConvertFrom-Json).name -ne 'dsh-bluearchive-shittim-chest'){throw 'Unexpected plugin target'}
-    $obsoleteCursorLicense=Join-Path $dest 'CURSORS-LICENSE.txt'
-    if(Test-Path -LiteralPath $obsoleteCursorLicense -PathType Leaf){Remove-Item -LiteralPath $obsoleteCursorLicense -Force}
+    $target=Get-Item -LiteralPath $dest -Force
+    if($target.LinkType -or !$target.PSIsContainer){throw "Unexpected plugin target: $dest"}
+    $targetManifest=Join-Path $dest 'package.json'
+    if(Test-Path -LiteralPath $targetManifest){
+        if((Get-Content -LiteralPath $targetManifest -Raw -Encoding UTF8 | ConvertFrom-Json).name -ne $pluginName){throw "Unexpected plugin target: $dest"}
+    }else{
+        foreach($item in (Get-ChildItem -LiteralPath $dest -Force)){
+            $source=Join-Path $PSScriptRoot $item.Name
+            if($item.PSIsContainer -or $item.LinkType -or $item.Name -notin 'README.md','LICENSE' -or
+               !(Test-Path -LiteralPath $source -PathType Leaf) -or
+               $item.Length -ne (Get-Item -LiteralPath $source).Length -or
+               [IO.File]::ReadAllText($item.FullName) -cne [IO.File]::ReadAllText($source)){
+                throw "Target directory contains files but has no package.json: $dest"
+            }
+        }
+    }
 }
+$package=Join-Path $PSScriptRoot 'dist'
 $assets=Join-Path $PSScriptRoot 'src\assets'
 if((Test-Path "$PSScriptRoot\node_modules\sharp") -and (Test-Path -LiteralPath $assets -PathType Container) -and (Get-Command node -ErrorAction SilentlyContinue)){
     & node "$PSScriptRoot\build.mjs" $dest
     if($LASTEXITCODE){throw 'Build failed'}
 }else{
     if(!(Test-Path -LiteralPath "$package\client.js")){throw 'Run npm ci and node build.mjs first'}
+    if((Get-Content -LiteralPath "$package\package.json" -Raw -Encoding UTF8 | ConvertFrom-Json).name -ne $pluginName){throw 'Built plugin package name does not match package.json'}
     New-Item -Path $dest -ItemType Directory -Force | Out-Null
     Copy-Item -Path "$package\*" -Destination $dest -Recurse -Force
 }
+if((Get-Content -LiteralPath "$dest\package.json" -Raw -Encoding UTF8 | ConvertFrom-Json).name -ne $pluginName){throw 'Installed plugin package name does not match package.json'}
 & $dsh plugin --profile desktop add "link:$dest"
 if($LASTEXITCODE){throw 'DSH installation failed'}
 Write-Output 'Restart DeepSeek Harness to apply Shittim.'
